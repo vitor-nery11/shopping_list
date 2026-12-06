@@ -16,16 +16,46 @@ import {
   loadDraftSession,
   saveDraftSession,
 } from './services/storage';
-import type { DraftItem, ShoppingItem, ShoppingList, ViewName } from './types/shopping';
+import type {
+  DraftItem,
+  ShoppingItem,
+  ShoppingList,
+  UserProfile,
+  ViewName,
+} from './types/shopping';
 import { AuthView } from './views/AuthView';
 import { HomeView } from './views/HomeView';
+import { InviteView } from './views/InviteView';
 import { ListDetailView } from './views/ListDetailView';
 import { ListsView } from './views/ListsView';
 import { ReviewView } from './views/ReviewView';
 import { UploadView } from './views/UploadView';
 
+const PENDING_INVITE_KEY = 'lista-compras-pending-invite';
+
+function getPendingInviteToken(): string | null {
+  try {
+    return sessionStorage.getItem(PENDING_INVITE_KEY)?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function setPendingInviteToken(token: string | null): void {
+  try {
+    if (token) {
+      sessionStorage.setItem(PENDING_INVITE_KEY, token.trim());
+    } else {
+      sessionStorage.removeItem(PENDING_INVITE_KEY);
+    }
+  } catch {
+    // Ignora falhas de sessionStorage
+  }
+}
+
 function pathnameToView(pathname: string): ViewName {
   if (pathname === '/login' || pathname === '/cadastro') return 'auth';
+  if (pathname.startsWith('/convite/')) return 'invite';
   if (pathname === '/enviar') return 'upload';
   if (pathname === '/revisar') return 'review';
   if (pathname === '/listas') return 'listas';
@@ -33,8 +63,25 @@ function pathnameToView(pathname: string): ViewName {
   return 'home';
 }
 
+function UnauthenticatedInviteRedirect({
+  onCaptureToken,
+}: {
+  onCaptureToken: (token: string) => void;
+}) {
+  const { token = '' } = useParams<{ token: string }>();
+
+  useEffect(() => {
+    if (token.trim()) {
+      onCaptureToken(token.trim());
+    }
+  }, [token, onCaptureToken]);
+
+  return <Navigate to="/login" replace />;
+}
+
 interface ListDetailRouteProps {
   lists: ShoppingList[];
+  currentUser: UserProfile;
   loading: boolean;
   onBackLists: () => void;
   onGoUpload: () => void;
@@ -43,10 +90,13 @@ interface ListDetailRouteProps {
   onUpdateItem: (listId: string, itemId: string, patch: Partial<ShoppingItem>) => void;
   onDeleteItem: (listId: string, itemId: string) => void;
   onUncheckAll: (listId: string) => void;
+  onRemoveMember: (listId: string, memberUserId: string) => Promise<void>;
+  onLeaveList: (listId: string) => Promise<void>;
 }
 
 function ListDetailRoute({
   lists,
+  currentUser,
   loading,
   onBackLists,
   onGoUpload,
@@ -55,6 +105,8 @@ function ListDetailRoute({
   onUpdateItem,
   onDeleteItem,
   onUncheckAll,
+  onRemoveMember,
+  onLeaveList,
 }: ListDetailRouteProps) {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
@@ -96,6 +148,7 @@ function ListDetailRoute({
     <ListDetailView
       key={activeList.id}
       list={activeList}
+      currentUser={currentUser}
       focusQuickAdd={focusQuickAdd}
       onBackLists={onBackLists}
       onGoUpload={onGoUpload}
@@ -104,6 +157,8 @@ function ListDetailRoute({
       onUpdateItem={(itemId, patch) => onUpdateItem(activeList.id, itemId, patch)}
       onDeleteItem={(itemId) => onDeleteItem(activeList.id, itemId)}
       onUncheckAll={() => onUncheckAll(activeList.id)}
+      onRemoveMember={(memberUserId) => onRemoveMember(activeList.id, memberUserId)}
+      onLeaveList={() => onLeaveList(activeList.id)}
     />
   );
 }
@@ -135,14 +190,18 @@ export function App() {
     createListsFromDraft,
     renameList,
     deleteList,
+    removeMemberFromList,
     addItemToList,
     updateItem,
     toggleItemChecked,
     deleteItem,
     uncheckAllItems,
-  } = useShoppingLists(user?.id ?? null, isSupabaseConfigured);
+  } = useShoppingLists(user, isSupabaseConfigured);
 
   const [draftSession, setDraftSession] = useState(() => loadDraftSession());
+  const [pendingInvite, setPendingInvite] = useState<string | null>(() =>
+    getPendingInviteToken()
+  );
   const currentView = pathnameToView(location.pathname);
 
   useEffect(() => {
@@ -153,11 +212,38 @@ export function App() {
     saveDraftSession(draftSession);
   }, [draftSession]);
 
+  const handleCaptureInviteToken = (token: string) => {
+    setPendingInviteToken(token);
+    setPendingInvite(token);
+  };
+
+  const handleAuthSuccess = () => {
+    const token = pendingInvite || getPendingInviteToken();
+    if (token) {
+      navigate(`/convite/${token}`, { replace: true });
+    } else {
+      navigate('/', { replace: true });
+    }
+  };
+
   const handleSignOut = async () => {
     clearDraftSession();
     setDraftSession({ items: [], sourceName: '' });
     await signOut();
     navigate('/login', { replace: true });
+  };
+
+  const handleInviteAccepted = async (listId: string) => {
+    setPendingInviteToken(null);
+    setPendingInvite(null);
+    await reloadFromCloud();
+    navigate(`/listas/${listId}`, { replace: true });
+  };
+
+  const handleLeaveSharedList = async (listId: string) => {
+    if (!user) return;
+    await removeMemberFromList(listId, user.id);
+    navigate('/listas', { replace: true });
   };
 
   const handleNavigateView = (view: ViewName) => {
@@ -239,11 +325,35 @@ export function App() {
         <Routes>
           <Route
             path="/login"
-            element={<AuthView mode="signin" onSignIn={signIn} onSignUp={signUp} />}
+            element={
+              <AuthView
+                mode="signin"
+                pendingInviteNotice={Boolean(pendingInvite)}
+                onSuccess={handleAuthSuccess}
+                onSignIn={signIn}
+                onSignUp={signUp}
+              />
+            }
           />
           <Route
             path="/cadastro"
-            element={<AuthView mode="signup" onSignIn={signIn} onSignUp={signUp} />}
+            element={
+              <AuthView
+                mode="signup"
+                pendingInviteNotice={Boolean(pendingInvite)}
+                onSuccess={handleAuthSuccess}
+                onSignIn={signIn}
+                onSignUp={signUp}
+              />
+            }
+          />
+          <Route
+            path="/convite/:token"
+            element={
+              <UnauthenticatedInviteRedirect
+                onCaptureToken={handleCaptureInviteToken}
+              />
+            }
           />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
@@ -285,6 +395,7 @@ export function App() {
           element={
             <ListsView
               lists={lists}
+              currentUserId={user.id}
               loading={syncLoading}
               onBackHome={() => navigate('/')}
               onGoUpload={() => navigate('/enviar')}
@@ -292,6 +403,7 @@ export function App() {
               onCreateList={handleCreateEmptyList}
               onRenameList={renameList}
               onDeleteList={deleteList}
+              onLeaveList={handleLeaveSharedList}
             />
           }
         />
@@ -300,6 +412,7 @@ export function App() {
           element={
             <ListDetailRoute
               lists={lists}
+              currentUser={user}
               loading={syncLoading}
               onBackLists={() => navigate('/listas')}
               onGoUpload={() => navigate('/enviar')}
@@ -308,6 +421,22 @@ export function App() {
               onUpdateItem={updateItem}
               onDeleteItem={deleteItem}
               onUncheckAll={uncheckAllItems}
+              onRemoveMember={removeMemberFromList}
+              onLeaveList={handleLeaveSharedList}
+            />
+          }
+        />
+        <Route
+          path="/convite/:token"
+          element={
+            <InviteView
+              currentUser={user}
+              onAccepted={handleInviteAccepted}
+              onGoLists={() => {
+                setPendingInviteToken(null);
+                setPendingInvite(null);
+                navigate('/listas', { replace: true });
+              }}
             />
           }
         />
@@ -338,8 +467,24 @@ export function App() {
             )
           }
         />
-        <Route path="/login" element={<Navigate to="/" replace />} />
-        <Route path="/cadastro" element={<Navigate to="/" replace />} />
+        <Route
+          path="/login"
+          element={
+            <Navigate
+              to={pendingInvite ? `/convite/${pendingInvite}` : '/'}
+              replace
+            />
+          }
+        />
+        <Route
+          path="/cadastro"
+          element={
+            <Navigate
+              to={pendingInvite ? `/convite/${pendingInvite}` : '/'}
+              replace
+            />
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </main>

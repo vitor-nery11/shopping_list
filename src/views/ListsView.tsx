@@ -10,6 +10,7 @@ import {
 
 interface ListsViewProps {
   lists: ShoppingList[];
+  currentUserId: string;
   loading?: boolean;
   onBackHome: () => void;
   onGoUpload: () => void;
@@ -17,10 +18,12 @@ interface ListsViewProps {
   onCreateList: (name: string) => void;
   onRenameList: (listId: string, newName: string) => void;
   onDeleteList: (listId: string) => void;
+  onLeaveList: (listId: string) => Promise<void>;
 }
 
 export function ListsView({
   lists,
+  currentUserId,
   loading = false,
   onBackHome,
   onGoUpload,
@@ -28,6 +31,7 @@ export function ListsView({
   onCreateList,
   onRenameList,
   onDeleteList,
+  onLeaveList,
 }: ListsViewProps) {
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
@@ -221,6 +225,10 @@ export function ListsView({
                     );
                   }
 
+                  const memberCount = list.members?.length ?? 1;
+                  const isShared = memberCount > 1;
+                  const isOwner = !list.ownerId || list.ownerId === currentUserId;
+
                   return (
                     <li key={list.id} className="lc">
                       <button
@@ -228,7 +236,14 @@ export function ListsView({
                         type="button"
                         onClick={() => onOpenList(list.id)}
                       >
-                        <span className="nm">{list.nome}</span>
+                        <span className="nm">
+                          {list.nome}
+                          {isShared && (
+                            <span className="notion-pill list-shared-pill">
+                              Compartilhada · {memberCount}
+                            </span>
+                          )}
+                        </span>
                         <span className="meta">
                           {formatShortDate(list.criada)}, {checkedCount} de{' '}
                           {list.itens.length} itens
@@ -240,22 +255,34 @@ export function ListsView({
                       </div>
 
                       <div className="acts">
-                        <button
-                          className="xr"
-                          type="button"
-                          onClick={() => handleStartRename(list)}
-                        >
-                          Renomear
-                        </button>
-                        <button
-                          className="xd"
-                          type="button"
-                          onClick={() => handleDeleteClick(list.id)}
-                        >
-                          {deleteArmedId === list.id
-                            ? 'Toque de novo para apagar'
-                            : 'Apagar'}
-                        </button>
+                        {isOwner ? (
+                          <>
+                            <button
+                              className="xr"
+                              type="button"
+                              onClick={() => handleStartRename(list)}
+                            >
+                              Renomear
+                            </button>
+                            <button
+                              className="xd"
+                              type="button"
+                              onClick={() => handleDeleteClick(list.id)}
+                            >
+                              {deleteArmedId === list.id
+                                ? 'Toque de novo para apagar'
+                                : 'Apagar'}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            className="xd"
+                            type="button"
+                            onClick={() => void onLeaveList(list.id)}
+                          >
+                            Sair da lista
+                          </button>
+                        )}
                       </div>
                     </li>
                   );

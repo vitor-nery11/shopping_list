@@ -1,13 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import {
+  loadLocalListsForUser,
+  saveLocalListsForUser,
+  subscribeLocalRealtime,
+} from '../services/localSharedStore';
 import {
   enqueueMutation,
   flushMutationQueue,
   loadQueue,
   type QueueMutationPayload,
 } from '../services/offlineQueue';
-import { fetchUserLists } from '../services/shoppingRepository';
+import { removeListMember } from '../services/shareRepository';
+import {
+  fetchUserLists,
+  mapItemFromDB,
+  type ShoppingItemRowDB,
+} from '../services/shoppingRepository';
 import { loadDatabase, saveDatabase } from '../services/storage';
-import type { DraftItem, ShoppingItem, ShoppingList } from '../types/shopping';
+import type {
+  DraftItem,
+  ShoppingItem,
+  ShoppingList,
+  UserProfile,
+} from '../types/shopping';
 import { fileNameToListTitle, formatShortDate, isUuid, uid } from '../utils/format';
 import { useOnlineStatus } from './useOnlineStatus';
 
@@ -39,16 +55,25 @@ function saveUserCache(userId: string, lists: ShoppingList[]): void {
   }
 }
 
+function loadInitialLists(
+  user: UserProfile | null,
+  cloudSyncEnabled: boolean
+): ShoppingList[] {
+  if (!user) return [];
+  return cloudSyncEnabled ? loadUserCache(user.id) : loadLocalListsForUser(user);
+}
+
 export function useShoppingLists(
-  userId: string | null,
+  user: UserProfile | null,
   cloudSyncEnabled = true
 ) {
+  const userId = user?.id ?? null;
   const isOnline = useOnlineStatus();
   const useCloud = Boolean(userId && cloudSyncEnabled);
 
   const [prevScope, setPrevScope] = useState<string>(() => `${userId ?? ''}:${cloudSyncEnabled}`);
   const [lists, setLists] = useState<ShoppingList[]>(() =>
-    userId ? loadUserCache(userId) : []
+    loadInitialLists(user, cloudSyncEnabled)
   );
   const [loading, setLoading] = useState<boolean>(useCloud);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
@@ -60,18 +85,20 @@ export function useShoppingLists(
     loadDatabase().listas.length
   );
 
+  const skipNextLocalSaveRef = useRef<boolean>(false);
+
   // Ajusta estado sincronamente quando o usuário autenticado muda (padrão oficial React 19)
   const currentScope = `${userId ?? ''}:${cloudSyncEnabled}`;
   if (prevScope !== currentScope) {
     setPrevScope(currentScope);
     setSyncError(null);
-    if (!userId) {
+    if (!user) {
       setLists([]);
       setPendingSyncCount(0);
       setLoading(false);
     } else {
-      setLists(loadUserCache(userId));
-      setPendingSyncCount(cloudSyncEnabled ? loadQueue(userId).length : 0);
+      setLists(loadInitialLists(user, cloudSyncEnabled));
+      setPendingSyncCount(cloudSyncEnabled ? loadQueue(user.id).length : 0);
       setCloudLocalPendingCount(loadDatabase().listas.length);
       setLoading(cloudSyncEnabled);
     }
@@ -160,7 +187,6 @@ export function useShoppingLists(
               result.remaining === 1 ? 'alteração aguarda' : 'alterações aguardam'
             } sincronização.`
           );
-          // Agenda nova tentativa automática com backoff exponencial (2s -> 4s -> 8s -> 16s -> 30s)
           const delay = Math.min(
             2000 * 2 ** retryAttemptRef.current,
             MAX_RETRY_BACKOFF_MS
@@ -190,7 +216,13 @@ export function useShoppingLists(
   }, [syncPendingQueue]);
 
   const reloadFromCloud = useCallback(async () => {
-    if (!userId || !cloudSyncEnabled) return;
+    if (!user) return;
+
+    if (!cloudSyncEnabled) {
+      skipNextLocalSaveRef.current = true;
+      setLists(loadLocalListsForUser(user));
+      return;
+    }
 
     setLoading(true);
     setSyncError(null);
@@ -208,11 +240,10 @@ export function useShoppingLists(
     }
 
     try {
-      const remoteLists = await fetchUserLists(userId);
-      // Garante que nenhuma mutação entrou na fila enquanto o fetch estava em andamento
-      if (loadQueue(userId).length === 0) {
+      const remoteLists = await fetchUserLists();
+      if (loadQueue(user.id).length === 0) {
         setLists(remoteLists);
-        saveUserCache(userId, remoteLists);
+        saveUserCache(user.id, remoteLists);
       }
     } catch (err) {
       console.error('Erro ao carregar listas do Supabase:', err);
@@ -222,7 +253,7 @@ export function useShoppingLists(
     } finally {
       setLoading(false);
     }
-  }, [userId, cloudSyncEnabled, syncPendingQueue]);
+  }, [user, cloudSyncEnabled, syncPendingQueue]);
 
   // Garante flush dos debounces antes de sair da página ou ao trocar de usuário
   useEffect(() => {
@@ -284,11 +315,109 @@ export function useShoppingLists(
     };
   }, [userId, cloudSyncEnabled, reloadFromCloud, clearRetryTimer]);
 
-  // Persiste no cache isolado do usuário logado
+  // Assinatura Realtime: Supabase Realtime (nuvem) ou BroadcastChannel/storage (modo local)
   useEffect(() => {
-    if (!userId) return;
-    saveUserCache(userId, lists);
-  }, [lists, userId]);
+    if (!user) return;
+
+    if (!cloudSyncEnabled) {
+      return subscribeLocalRealtime(() => {
+        skipNextLocalSaveRef.current = true;
+        setLists(loadLocalListsForUser(user));
+      });
+    }
+
+    if (!supabase) return;
+    const client = supabase;
+
+    const channel = client
+      .channel(`shopping-realtime:${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'shopping_items' },
+        (payload) => {
+          if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+            const row = payload.new as Partial<ShoppingItemRowDB> | null;
+            if (!row?.id || !row.list_id) return;
+            // Não atropela edições locais que ainda estão em debounce
+            if (itemPendingPatches.current.has(row.id)) return;
+
+            const mapped = mapItemFromDB(row as ShoppingItemRowDB);
+            setLists((prev) =>
+              prev.map((list) => {
+                if (list.id !== row.list_id) return list;
+                const exists = list.itens.some((it) => it.id === mapped.id);
+                return {
+                  ...list,
+                  itens: exists
+                    ? list.itens.map((it) => (it.id === mapped.id ? mapped : it))
+                    : [...list.itens, mapped],
+                };
+              })
+            );
+          } else if (payload.eventType === 'DELETE') {
+            const oldRow = payload.old as Partial<ShoppingItemRowDB> | null;
+            if (!oldRow?.id) return;
+
+            setLists((prev) =>
+              prev.map((list) => {
+                if (oldRow.list_id && list.id !== oldRow.list_id) return list;
+                if (!list.itens.some((it) => it.id === oldRow.id)) return list;
+                return {
+                  ...list,
+                  itens: list.itens.filter((it) => it.id !== oldRow.id),
+                };
+              })
+            );
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'shopping_lists' },
+        (payload) => {
+          if (payload.eventType === 'UPDATE') {
+            const row = payload.new as { id?: string; nome?: string } | null;
+            if (!row?.id || typeof row.nome !== 'string') return;
+            const nextName = row.nome;
+            setLists((prev) =>
+              prev.map((list) => (list.id === row.id ? { ...list, nome: nextName } : list))
+            );
+          } else if (payload.eventType === 'DELETE') {
+            const oldRow = payload.old as { id?: string } | null;
+            if (!oldRow?.id) return;
+            setLists((prev) => prev.filter((list) => list.id !== oldRow.id));
+          } else if (payload.eventType === 'INSERT') {
+            void reloadFromCloud();
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'list_members' },
+        () => {
+          void reloadFromCloud();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [user, cloudSyncEnabled, reloadFromCloud]);
+
+  // Persiste no cache isolado (nuvem) ou store compartilhável (modo local)
+  useEffect(() => {
+    if (!user) return;
+    if (cloudSyncEnabled) {
+      saveUserCache(user.id, lists);
+    } else {
+      if (skipNextLocalSaveRef.current) {
+        skipNextLocalSaveRef.current = false;
+        return;
+      }
+      saveLocalListsForUser(user, lists);
+    }
+  }, [lists, user, cloudSyncEnabled]);
 
   const queueCloudMutation = useCallback(
     (payload: QueueMutationPayload) => {
@@ -301,14 +430,23 @@ export function useShoppingLists(
   );
 
   const migrateLocalToCloud = useCallback(async (): Promise<number> => {
-    if (!userId) return 0;
+    if (!user) return 0;
     const localLists = loadDatabase().listas;
     if (localLists.length === 0) return 0;
 
-    // Normaliza UUIDs para garantir compatibilidade com PostgreSQL antes de enfileirar
     const normalized: ShoppingList[] = localLists.map((list) => ({
       ...list,
       id: isUuid(list.id) ? list.id : uid(),
+      ownerId: user.id,
+      members: [
+        {
+          userId: user.id,
+          role: 'owner',
+          fullName: user.fullName,
+          email: user.email,
+          avatarUrl: user.avatarUrl,
+        },
+      ],
       itens: list.itens.map((item) => ({
         ...item,
         id: isUuid(item.id) ? item.id : uid(),
@@ -320,13 +458,13 @@ export function useShoppingLists(
     setLists((prev) => [...normalized, ...prev]);
 
     if (cloudSyncEnabled) {
-      const next = enqueueMutation(userId, { type: 'create_lists', lists: normalized });
+      const next = enqueueMutation(user.id, { type: 'create_lists', lists: normalized });
       setPendingSyncCount(next.length);
       await syncPendingQueue();
     }
 
     return normalized.length;
-  }, [userId, cloudSyncEnabled, syncPendingQueue]);
+  }, [user, cloudSyncEnabled, syncPendingQueue]);
 
   const createEmptyList = useCallback(
     (rawName: string): ShoppingList => {
@@ -338,12 +476,24 @@ export function useShoppingLists(
         src: '',
         criada,
         itens: [],
+        ownerId: user?.id,
+        members: user
+          ? [
+              {
+                userId: user.id,
+                role: 'owner',
+                fullName: user.fullName,
+                email: user.email,
+                avatarUrl: user.avatarUrl,
+              },
+            ]
+          : [],
       };
       setLists((prev) => [newList, ...prev]);
       queueCloudMutation({ type: 'create_lists', lists: [newList] });
       return newList;
     },
-    [queueCloudMutation]
+    [user, queueCloudMutation]
   );
 
   const createListsFromDraft = useCallback(
@@ -373,6 +523,18 @@ export function useShoppingLists(
         grouped.set(key, listItems);
       });
 
+      const ownerMembers = user
+        ? [
+            {
+              userId: user.id,
+              role: 'owner' as const,
+              fullName: user.fullName,
+              email: user.email,
+              avatarUrl: user.avatarUrl,
+            },
+          ]
+        : [];
+
       const created: ShoppingList[] = Array.from(grouped.entries()).map(
         ([blockTitle, itens]) => ({
           id: uid(),
@@ -380,6 +542,8 @@ export function useShoppingLists(
           src,
           criada,
           itens,
+          ownerId: user?.id,
+          members: ownerMembers,
         })
       );
 
@@ -387,7 +551,7 @@ export function useShoppingLists(
       queueCloudMutation({ type: 'create_lists', lists: created });
       return created;
     },
-    [queueCloudMutation]
+    [user, queueCloudMutation]
   );
 
   const renameList = useCallback(
@@ -405,7 +569,6 @@ export function useShoppingLists(
 
   const deleteList = useCallback(
     (listId: string) => {
-      // Descarta debounces pendentes de itens dessa lista
       itemPendingPatches.current.forEach((entry, itemId) => {
         if (entry.listId === listId) {
           const timerId = itemPatchTimers.current.get(itemId);
@@ -419,6 +582,28 @@ export function useShoppingLists(
       queueCloudMutation({ type: 'delete_list', listId });
     },
     [queueCloudMutation]
+  );
+
+  const removeMemberFromList = useCallback(
+    async (listId: string, memberUserId: string) => {
+      if (!user) return;
+      await removeListMember(listId, memberUserId, user.id);
+
+      setLists((prev) => {
+        if (memberUserId === user.id) {
+          return prev.filter((list) => list.id !== listId);
+        }
+        return prev.map((list) =>
+          list.id === listId
+            ? {
+                ...list,
+                members: (list.members || []).filter((m) => m.userId !== memberUserId),
+              }
+            : list
+        );
+      });
+    },
+    [user]
   );
 
   const addItemToList = useCallback(
@@ -590,6 +775,7 @@ export function useShoppingLists(
     createListsFromDraft,
     renameList,
     deleteList,
+    removeMemberFromList,
     addItemToList,
     updateItem,
     toggleItemChecked,

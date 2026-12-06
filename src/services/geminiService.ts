@@ -93,6 +93,8 @@ export function getFriendlyErrorMessage(err: unknown): string {
       'A chave da API do Gemini parece inválida ou sem permissão. Verifique VITE_GEMINI_API_KEY no arquivo .env e tente novamente.',
     model_unavailable:
       'O modelo do Gemini configurado não está disponível para esta conta. Verifique VITE_GEMINI_MODEL no arquivo .env.',
+    model_overloaded:
+      'Os servidores do Gemini estão temporariamente com alta demanda (erro 503). Aguarde alguns segundos e tente novamente.',
     rate_limited:
       'Muitas leituras seguidas ou limite de cota da API atingido. Aguarde um instante e tente de novo.',
     network:
@@ -122,6 +124,15 @@ export function getFriendlyErrorMessage(err: unknown): string {
     return messages.model_unavailable;
   }
   if (
+    lower.includes('503') ||
+    lower.includes('high demand') ||
+    lower.includes('overloaded') ||
+    lower.includes('"status":"unavailable"') ||
+    lower.includes('service unavailable')
+  ) {
+    return messages.model_overloaded;
+  }
+  if (
     lower.includes('429') ||
     lower.includes('quota') ||
     lower.includes('rate') ||
@@ -148,6 +159,22 @@ function isModelUnavailableError(err: unknown): boolean {
     msg.includes('no longer available') ||
     msg.includes('deprecated')
   );
+}
+
+function isTransientOverloadError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
+  return (
+    msg.includes('503') ||
+    msg.includes('502') ||
+    msg.includes('504') ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded') ||
+    msg.includes('unavailable')
+  );
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 function getCandidateModels(): string[] {
@@ -254,7 +281,8 @@ export function parseAIResponse(rawText: string, truncated: boolean): DraftItem[
 async function callGemini(
   ai: GoogleGenAI,
   prompt: string,
-  attachments: Base64Part[] = []
+  attachments: Base64Part[] = [],
+  onStatus?: (message: string) => void
 ): Promise<{ text: string; truncated: boolean }> {
   const parts: Array<
     { text: string } | { inlineData: { mimeType: string; data: string } }
@@ -268,7 +296,8 @@ async function callGemini(
   const models = getCandidateModels();
   let lastError: unknown = null;
 
-  for (const model of models) {
+  for (let i = 0; i < models.length; i += 1) {
+    const model = models[i];
     try {
       const response = await ai.models.generateContent({
         model,
@@ -286,9 +315,36 @@ async function callGemini(
       return { text, truncated };
     } catch (err) {
       lastError = err;
-      if (isModelUnavailableError(err)) {
+      const hasNextModel = i < models.length - 1;
+
+      if (isModelUnavailableError(err) && hasNextModel) {
         continue;
       }
+
+      if (isTransientOverloadError(err)) {
+        if (hasNextModel) {
+          onStatus?.('Servidor com alta demanda, tentando modelo alternativo…');
+          await sleep(600);
+          continue;
+        }
+        // Último modelo também sobrecarregado: faz 1 tentativa extra após breve espera
+        onStatus?.('Alta demanda na IA, tentando mais uma vez…');
+        await sleep(1500);
+        const retryResponse = await ai.models.generateContent({
+          model,
+          contents: [{ role: 'user', parts }],
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: RESPONSE_SCHEMA,
+          },
+        });
+        const finishReason = retryResponse.candidates?.[0]?.finishReason;
+        return {
+          text: retryResponse.text || '',
+          truncated: finishReason === 'MAX_TOKENS',
+        };
+      }
+
       throw err;
     }
   }
@@ -327,7 +383,7 @@ export async function analyzeShoppingFile(
 
     onStatus?.('A IA está identificando os itens…');
     const prompt = `${EXTRACTION_PROMPT}\n\nTexto da lista:\n${text}`;
-    const result = await callGemini(ai, prompt);
+    const result = await callGemini(ai, prompt, [], onStatus);
     const items = parseAIResponse(result.text, result.truncated);
     if (!items.length) throw new ExtractionError('empty');
     return items;
@@ -341,9 +397,12 @@ export async function analyzeShoppingFile(
     const pdfBase64 = await blobToBase64(file);
     onStatus?.('A IA está analisando o PDF…');
     const prompt = `${EXTRACTION_PROMPT}\n\nA lista está no arquivo PDF anexo (pode conter texto digitado ou páginas escaneadas/manuscritas).`;
-    const result = await callGemini(ai, prompt, [
-      { mimeType: 'application/pdf', data: pdfBase64 },
-    ]);
+    const result = await callGemini(
+      ai,
+      prompt,
+      [{ mimeType: 'application/pdf', data: pdfBase64 }],
+      onStatus
+    );
     const items = parseAIResponse(result.text, result.truncated);
     if (!items.length) throw new ExtractionError('empty');
     return items;
@@ -378,7 +437,12 @@ export async function analyzeShoppingFile(
       (batch + 1) * IMAGES_PER_BATCH
     );
 
-    const result = await callGemini(ai, basePrompt + continuationHint, slice);
+    const result = await callGemini(
+      ai,
+      basePrompt + continuationHint,
+      slice,
+      onStatus
+    );
     const parsed = parseAIResponse(result.text, result.truncated);
 
     // Deduplica itens repetidos na faixa de sobreposição (comparando com os últimos 5 itens)

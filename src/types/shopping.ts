@@ -1,10 +1,33 @@
-export type ViewName = 'home' | 'listas' | 'upload' | 'review' | 'list' | 'auth';
+export type ViewName = 'home' | 'listas' | 'upload' | 'review' | 'list' | 'auth' | 'invite';
 
 export interface UserProfile {
   id: string;
   fullName: string;
   email: string;
   avatarUrl: string | null;
+}
+
+export type ListMemberRole = 'owner' | 'editor';
+
+export interface ListMember {
+  userId: string;
+  role: ListMemberRole;
+  fullName: string;
+  email: string;
+  avatarUrl: string | null;
+}
+
+export interface ListInvite {
+  id: string;
+  listId: string;
+  token: string;
+  createdAt: string;
+}
+
+export interface InvitePreview {
+  listId: string;
+  listName: string;
+  ownerName: string;
 }
 
 export interface ShoppingItem {
@@ -26,6 +49,8 @@ export interface ShoppingList {
   src: string;
   criada: string;
   itens: ShoppingItem[];
+  ownerId?: string;
+  members?: ListMember[];
 }
 
 export interface ShoppingDatabase {

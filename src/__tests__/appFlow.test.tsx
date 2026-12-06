@@ -115,4 +115,77 @@ describe('Full shopping list user flow (E2E integration)', () => {
     expect(await screen.findByText('Ambiente de Ana')).toBeInTheDocument();
     expect(screen.getByText('1 lista em 1 mês')).toBeInTheDocument();
   });
+
+  it('shares a list via invite link and syncs items between owner and invited editor', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    // 1. Lara cria uma lista e gera o link de convite
+    await registerUser(user, 'Lara Cristina', 'lara-share@exemplo.com', '123456');
+    await user.click(await screen.findByRole('button', { name: /Minhas listas/i }));
+    await user.click(screen.getByRole('button', { name: '+ Criar lista' }));
+    await user.type(
+      screen.getByLabelText('Nome da nova lista'),
+      'Mercado da Casa{enter}'
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Mercado da Casa' })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Compartilhar' }));
+    const inviteInput = (await screen.findByLabelText(
+      'Link de convite da lista'
+    )) as HTMLInputElement;
+    expect(inviteInput.value).toContain('/convite/');
+    const invitePath = new URL(inviteInput.value).pathname;
+
+    // 2. Lara sai da conta
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+    unmount();
+
+    // 3. Vitor abre o link de convite deslogado -> faz cadastro -> cai no convite -> entra na lista
+    render(
+      <MemoryRouter initialEntries={[invitePath]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByText(/aceitar o convite da lista compartilhada/i)
+    ).toBeInTheDocument();
+    await registerUser(user, 'Vitor Nery', 'vitor-share@exemplo.com', '123456');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Mercado da Casa' })
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Entrar na lista compartilhada' })
+    );
+
+    // 4. Vitor adiciona um item na lista compartilhada
+    expect(
+      await screen.findByRole('button', { name: 'Compartilhada (2)' })
+    ).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Novo item'), 'Café especial{enter}');
+    expect(screen.getByText('Café especial')).toBeInTheDocument();
+
+    // 5. Vitor sai e Lara entra de volta -> vê o item adicionado por Vitor
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    await screen.findByRole('heading', { name: 'Entrar' });
+    await user.type(screen.getByLabelText('E-mail'), 'lara-share@exemplo.com');
+    await user.type(screen.getByLabelText('Senha'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await user.click(await screen.findByRole('button', { name: /Minhas listas/i }));
+    await user.click(screen.getByText('Mercado da Casa'));
+    expect(await screen.findByText('Café especial')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Compartilhada (2)' })
+    ).toBeInTheDocument();
+  });
 });

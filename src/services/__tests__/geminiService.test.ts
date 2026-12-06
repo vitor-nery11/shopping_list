@@ -156,6 +156,11 @@ describe('geminiService parsing, deduplication and errors', () => {
       expect(
         getFriendlyErrorMessage(new Error('{"error":{"code":404,"message":"not found"}}'))
       ).toContain('modelo do Gemini');
+      expect(
+        getFriendlyErrorMessage(
+          new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand"}}')
+        )
+      ).toContain('503');
       expect(getFriendlyErrorMessage(new Error('429 RESOURCE_EXHAUSTED'))).toContain(
         'cota'
       );

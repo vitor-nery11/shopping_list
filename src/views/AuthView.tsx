@@ -4,11 +4,19 @@ import type { AuthResult } from '../hooks/useAuth';
 
 interface AuthViewProps {
   mode: 'signin' | 'signup';
+  pendingInviteNotice?: boolean;
+  onSuccess?: () => void;
   onSignIn: (email: string, password: string) => Promise<AuthResult>;
   onSignUp: (fullName: string, email: string, password: string) => Promise<AuthResult>;
 }
 
-export function AuthView({ mode, onSignIn, onSignUp }: AuthViewProps) {
+export function AuthView({
+  mode,
+  pendingInviteNotice = false,
+  onSuccess,
+  onSignIn,
+  onSignUp,
+}: AuthViewProps) {
   const navigate = useNavigate();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -59,7 +67,11 @@ export function AuthView({ mode, onSignIn, onSignUp }: AuthViewProps) {
         setConfirmPassword('');
         navigate('/login', { replace: true });
       } else {
-        navigate('/', { replace: true });
+        if (onSuccess) {
+          onSuccess();
+        } else {
+          navigate('/', { replace: true });
+        }
       }
     } finally {
       setSubmitting(false);
@@ -103,6 +115,12 @@ export function AuthView({ mode, onSignIn, onSignUp }: AuthViewProps) {
             Criar conta
           </Link>
         </nav>
+
+        {pendingInviteNotice && (
+          <div className="msg" role="status">
+            Entre ou crie sua conta para aceitar o convite da lista compartilhada.
+          </div>
+        )}
 
         <form className="auth-page-form" onSubmit={handleSubmit}>
           {isSignUp && (

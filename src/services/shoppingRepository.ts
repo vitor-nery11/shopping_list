@@ -1,8 +1,13 @@
 import { supabase } from '../lib/supabase';
-import type { ShoppingItem, ShoppingList } from '../types/shopping';
+import type {
+  ListMember,
+  ListMemberRole,
+  ShoppingItem,
+  ShoppingList,
+} from '../types/shopping';
 import { isUuid, uid } from '../utils/format';
 
-interface ShoppingItemRowDB {
+export interface ShoppingItemRowDB {
   id: string;
   list_id: string;
   user_id: string;
@@ -18,6 +23,19 @@ interface ShoppingItemRowDB {
   created_at?: string;
 }
 
+interface ListMemberRowDB {
+  list_id: string;
+  user_id: string;
+  role: ListMemberRole;
+}
+
+interface ProfileRowDB {
+  id: string;
+  full_name: string | null;
+  email: string;
+  avatar_url: string | null;
+}
+
 interface ShoppingListRowDB {
   id: string;
   user_id: string;
@@ -25,6 +43,7 @@ interface ShoppingListRowDB {
   src: string;
   criada: string;
   shopping_items?: ShoppingItemRowDB[];
+  list_members?: ListMemberRowDB[];
 }
 
 function requireClient() {
@@ -40,7 +59,7 @@ function toNumberOrNull(value: number | string | null | undefined): number | nul
   return Number.isNaN(parsed) ? null : parsed;
 }
 
-function mapItemFromDB(row: ShoppingItemRowDB): ShoppingItem {
+export function mapItemFromDB(row: ShoppingItemRowDB): ShoppingItem {
   return {
     id: row.id,
     nome: row.nome,
@@ -55,7 +74,10 @@ function mapItemFromDB(row: ShoppingItemRowDB): ShoppingItem {
   };
 }
 
-function mapListFromDB(row: ShoppingListRowDB): ShoppingList {
+function mapListFromDB(
+  row: ShoppingListRowDB,
+  profilesById: Map<string, ProfileRowDB>
+): ShoppingList {
   const items = Array.isArray(row.shopping_items)
     ? row.shopping_items
         .slice()
@@ -63,29 +85,74 @@ function mapListFromDB(row: ShoppingListRowDB): ShoppingList {
         .map(mapItemFromDB)
     : [];
 
+  const rawMembers = Array.isArray(row.list_members) ? row.list_members : [];
+  const members: ListMember[] = rawMembers.map((member) => {
+    const profile = profilesById.get(member.user_id);
+    const email = profile?.email || '';
+    const fallbackName = email ? email.split('@')[0] : 'Participante';
+    return {
+      userId: member.user_id,
+      role: member.role === 'owner' ? 'owner' : 'editor',
+      fullName: profile?.full_name?.trim() || fallbackName,
+      email,
+      avatarUrl: profile?.avatar_url ?? null,
+    };
+  });
+
+  // Garante dono primeiro na lista de membros
+  members.sort((a, b) => {
+    if (a.role === 'owner' && b.role !== 'owner') return -1;
+    if (a.role !== 'owner' && b.role === 'owner') return 1;
+    return a.fullName.localeCompare(b.fullName, 'pt-BR');
+  });
+
   return {
     id: row.id,
     nome: row.nome,
     src: row.src || '',
     criada: row.criada,
     itens: items,
+    ownerId: row.user_id,
+    members,
   };
 }
 
-export async function fetchUserLists(userId: string): Promise<ShoppingList[]> {
+export async function fetchUserLists(): Promise<ShoppingList[]> {
   const client = requireClient();
 
+  // Sem filtro fixo de user_id: o RLS retorna listas próprias + compartilhadas
   const { data, error } = await client
     .from('shopping_lists')
     .select(
-      'id, user_id, nome, src, criada, shopping_items(id, list_id, user_id, nome, cat, qtd, un, marca, valor, max, obs, ok, created_at)'
+      'id, user_id, nome, src, criada, shopping_items(id, list_id, user_id, nome, cat, qtd, un, marca, valor, max, obs, ok, created_at), list_members(list_id, user_id, role)'
     )
-    .eq('user_id', userId)
     .order('criada', { ascending: false });
 
   if (error) throw error;
 
-  return ((data || []) as unknown as ShoppingListRowDB[]).map(mapListFromDB);
+  const rows = (data || []) as unknown as ShoppingListRowDB[];
+
+  const memberIds = new Set<string>();
+  rows.forEach((row) => {
+    memberIds.add(row.user_id);
+    row.list_members?.forEach((m) => memberIds.add(m.user_id));
+  });
+
+  const profilesById = new Map<string, ProfileRowDB>();
+  if (memberIds.size > 0) {
+    const { data: profiles } = await client
+      .from('profiles')
+      .select('id, full_name, email, avatar_url')
+      .in('id', Array.from(memberIds));
+
+    if (Array.isArray(profiles)) {
+      (profiles as ProfileRowDB[]).forEach((p) => {
+        profilesById.set(p.id, p);
+      });
+    }
+  }
+
+  return rows.map((row) => mapListFromDB(row, profilesById));
 }
 
 export async function insertListsWithItems(
@@ -101,6 +168,7 @@ export async function insertListsWithItems(
     return {
       ...list,
       id: listId,
+      ownerId: list.ownerId || userId,
       itens: list.itens.map((item) => ({
         ...item,
         id: isUuid(item.id) ? item.id : uid(),

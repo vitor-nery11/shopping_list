@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ReceiptSummary } from '../components/ReceiptSummary';
+import { ShareListPanel } from '../components/ShareListPanel';
 import { ShoppingItemRow } from '../components/ShoppingItemRow';
-import type { ShoppingItem, ShoppingList } from '../types/shopping';
+import { useListPresence } from '../hooks/useListPresence';
+import type { ShoppingItem, ShoppingList, UserProfile } from '../types/shopping';
 import { formatShortDate } from '../utils/format';
 
 interface ListDetailViewProps {
   list: ShoppingList;
+  currentUser: UserProfile;
   focusQuickAdd?: boolean;
   onBackLists: () => void;
   onGoUpload: () => void;
@@ -14,10 +17,13 @@ interface ListDetailViewProps {
   onUpdateItem: (itemId: string, patch: Partial<ShoppingItem>) => void;
   onDeleteItem: (itemId: string) => void;
   onUncheckAll: () => void;
+  onRemoveMember: (memberUserId: string) => Promise<void>;
+  onLeaveList: () => Promise<void>;
 }
 
 export function ListDetailView({
   list,
+  currentUser,
   focusQuickAdd = false,
   onBackLists,
   onGoUpload,
@@ -26,10 +32,17 @@ export function ListDetailView({
   onUpdateItem,
   onDeleteItem,
   onUncheckAll,
+  onRemoveMember,
+  onLeaveList,
 }: ListDetailViewProps) {
   const [newItemName, setNewItemName] = useState('');
   const [openItemId, setOpenItemId] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const addInputRef = useRef<HTMLInputElement>(null);
+
+  const memberCount = list.members?.length ?? 1;
+  const isShared = memberCount > 1;
+  const activeParticipants = useListPresence(list.id, currentUser, isShared);
 
   useEffect(() => {
     if (focusQuickAdd) {
@@ -67,13 +80,40 @@ export function ListDetailView({
       </button>
 
       <header className="page-header">
-        <h1>{list.nome}</h1>
+        <div className="list-title-row">
+          <h1>{list.nome}</h1>
+          <button
+            type="button"
+            className={`btn ${shareOpen ? '' : 'line'} share-trigger`}
+            aria-expanded={shareOpen}
+            onClick={() => setShareOpen((prev) => !prev)}
+          >
+            {isShared ? `Compartilhada (${memberCount})` : 'Compartilhar'}
+          </button>
+        </div>
+
         <div className="page-meta-props">
           {shortDate && <span className="notion-pill">Criada em {shortDate}</span>}
           {list.src && <span className="notion-pill">Origem: {list.src}</span>}
+          {activeParticipants.length > 1 && (
+            <span className="notion-pill live-pill">
+              <span className="api-dot ok" aria-hidden="true" />
+              Ao vivo · {activeParticipants.length} pessoas nesta lista
+            </span>
+          )}
           <span className="page-hint">Toque em um item para editar.</span>
         </div>
       </header>
+
+      {shareOpen && (
+        <ShareListPanel
+          list={list}
+          currentUser={currentUser}
+          onRemoveMember={onRemoveMember}
+          onLeaveList={onLeaveList}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
 
       <ReceiptSummary items={list.itens} />
 
