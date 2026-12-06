@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lista de compras</title>
+<style>
+:root{--bg:#eef2f6;--surface:#fff;--text:#14213d;--muted:#5d6b82;--line:#d8dfe9;--accent:#16805a;--accent-ink:#fff;--hl:#fff0a6;--hl-ink:#5a4600;--danger:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1620;--surface:#17212d;--text:#e6ebf2;--muted:#93a0b2;--line:#263243;--accent:#4cc79a;--accent-ink:#06261b;--hl:#4d3f08;--hl-ink:#ffe9a3;--danger:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1620;--surface:#17212d;--text:#e6ebf2;--muted:#93a0b2;--line:#263243;--accent:#4cc79a;--accent-ink:#06261b;--hl:#4d3f08;--hl-ink:#ffe9a3;--danger:#ff8a80;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.6rem;line-height:1.15;margin:0 0 4px;letter-spacing:-.01em}
+.src{margin:0 0 16px;color:var(--muted);font-size:.9rem}
+.steps{display:flex;gap:8px;margin:0 0 18px;padding:0;list-style:none;font-size:.85rem;color:var(--muted)}
+.steps li{flex:1;padding-top:6px;border-top:3px solid var(--line)}
+.steps li.on{border-color:var(--accent);color:var(--text);font-weight:600}
+.drop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:36px 16px;background:var(--surface);border:2px dashed var(--line);border-radius:6px;cursor:pointer}
+.drop.over,.drop:focus-within{border-color:var(--accent)}
+.drop b{font-size:1.1rem}
+.drop span{color:var(--muted);font-size:.9rem}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+#msg{margin:14px 0 0;padding:10px 12px;border-radius:6px;background:var(--hl);color:var(--hl-ink);font-size:.92rem}
+.alts{display:flex;gap:16px;margin-top:14px;flex-wrap:wrap}
+.receipt{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px 18px;margin-bottom:14px}
+.row{display:flex;justify-content:space-between;align-items:baseline;padding:3px 0}
+.row span:first-child{color:var(--muted)}
+.row b{font-size:1.05rem}
+.row.big b{font-size:1.7rem;letter-spacing:-.01em}
+.sep{border:0;border-top:2px dashed var(--line);margin:10px 0}
+.track{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}
+#bar{height:100%;width:0;background:var(--accent);transition:width .25s}
+.foot{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:.88rem;color:var(--muted)}
+.add{display:flex;gap:8px;margin-bottom:6px}
+input{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-width:0;width:100%}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{font:inherit;font-weight:600;border:0;border-radius:6px;padding:10px 16px;background:var(--accent);color:var(--accent-ink);cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.6;cursor:default}
+.btn.ghost{background:transparent;color:var(--muted);font-weight:500;padding:6px 0}
+.btn.line{background:transparent;color:var(--text);border:1px solid var(--line)}
+h2{font-size:1rem;margin:20px 0 6px;font-weight:700}
+ul.l{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.item{border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.line{display:flex;align-items:center;gap:12px;padding:10px 12px}
+.chk{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--muted);background:transparent;color:transparent;font-size:16px;line-height:1;cursor:pointer;padding:0}
+.done .chk{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.body{flex:1;min-width:0;cursor:pointer}
+.nm{font-weight:600;overflow-wrap:anywhere}
+.done .nm{text-decoration:line-through;color:var(--muted);font-weight:400}
+.meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.88rem;color:var(--muted);margin-top:2px}
+.ph{background:var(--hl);color:var(--hl-ink);border-radius:3px;padding:0 5px}
+.sub{text-align:right;white-space:nowrap;margin-left:auto}
+.price{font-weight:700;font-size:1.05rem}
+.qty{font-size:.8rem;color:var(--muted)}
+.done .price{color:var(--muted);font-weight:400}
+.panel,.rv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.panel{padding:4px 12px 14px 52px}
+.rv{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:10px}
+.rv.off{opacity:.55}
+.panel label,.rv label{display:flex;flex-direction:column;gap:3px;font-size:.82rem;color:var(--muted)}
+.rv label.inc{flex-direction:row;align-items:center;gap:8px;color:var(--text);font-size:.9rem}
+.inc input{width:auto}
+.w{grid-column:1/-1}
+input[data-f=marca]:placeholder-shown,input[data-f=valor]:placeholder-shown{background:var(--hl)}
+input[data-f=marca]:placeholder-shown::placeholder,input[data-f=valor]:placeholder-shown::placeholder{color:var(--hl-ink);opacity:.7}
+.del{grid-column:1/-1;justify-self:start;background:none;border:0;color:var(--danger);font:inherit;font-size:.9rem;padding:4px 0;cursor:pointer}
+.bar2{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:14px}
+.cards{display:grid;gap:12px;margin-top:18px}
+.big{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:22px 20px;font:inherit;color:inherit;cursor:pointer}
+.big:hover{border-color:var(--accent)}
+.big:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.big b{font-size:1.15rem}
+.big span{color:var(--muted);font-size:.92rem}
+.back{margin-bottom:6px}
+.bh{display:flex;align-items:center;gap:10px;margin:20px 0 8px;font-size:.95rem}
+.bh input{width:auto}
+.bh .mt{margin-left:auto}
+.over,.qty.over,.price.over{color:var(--danger)}
+.jump{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:5;border-radius:999px;padding:11px 18px;box-shadow:0 2px 12px rgba(0,0,0,.28)}
+.scan{display:flex;flex-direction:column;align-items:center;gap:18px;padding:30px 16px;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.scan p{margin:0;color:var(--muted);font-size:.95rem;text-align:center}
+.doc{position:relative;width:112px;height:144px;border:2px solid var(--muted);border-radius:6px;background:var(--bg);padding:16px 12px;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+.doc i{display:block;height:6px;border-radius:3px;background:var(--line);animation:ink 2s linear infinite;animation-delay:calc(.23s + var(--n)*.217s)}
+.doc i:nth-child(3n){width:62%}
+.doc i:nth-child(4n+2){width:82%}
+.beam{position:absolute;left:0;right:0;top:0;height:3px;background:var(--accent);box-shadow:0 0 14px 4px var(--accent);animation:sweep 2s linear infinite}
+@keyframes sweep{0%{transform:translateY(0);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translateY(138px);opacity:0}}
+@keyframes ink{0%{background:var(--accent)}45%{background:var(--line)}100%{background:var(--line)}}
+@media (prefers-reduced-motion:reduce){.beam,.doc i{animation:none}.beam{top:50%;opacity:1}}
+.mh{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.mt{font-weight:400;color:var(--muted);font-size:.95rem}
+.lc{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px;border-top:1px solid var(--line)}
+.lc:first-child{border-top:0}
+.lm{flex:1;min-width:0;text-align:left;background:none;border:0;font:inherit;color:inherit;padding:0;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.xd,.xr{background:none;border:0;font:inherit;font-size:.88rem;padding:6px 0;cursor:pointer;color:var(--danger)}
+.xr{color:var(--muted)}
+.acts{flex-basis:100%;display:flex;gap:20px;margin-top:-6px}
+.ed{flex:1;display:flex;gap:8px;align-items:center;min-width:0}
+.ed .btn.ghost{padding:6px 4px}
+#newBox{margin-bottom:4px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab{font:inherit;font-weight:600;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer}
+.tab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px;width:100%;min-height:200px;resize:vertical;margin-bottom:10px}
+textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:380px){.panel{padding-left:12px}}
+@media (prefers-reduced-motion:reduce){#bar{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <ol class="steps" aria-label="Etapas"><li id="s1">Enviar PDF</li><li id="s2">Revisar</li><li id="s3">Lista</li></ol>
+
+  <section id="v-home">
+    <h1>Lista de compras</h1>
+    <p class="src">Envie uma lista para a IA organizar ou abra uma que você já fez.</p>
+    <div class="cards">
+      <button class="big" data-go="upload" type="button"><b>Enviar PDF, foto ou .txt</b><span>A IA lê o arquivo e monta a lista.</span></button>
+      <button class="big" data-go="listas" type="button"><b>Minhas listas</b><span id="homeInfo"></span></button>
+    </div>
+  </section>
+
+  <section id="v-listas" hidden>
+    <button class="btn ghost back" data-go="home" type="button">← Início</button>
+    <h1>Minhas listas</h1>
+    <p class="src">Organizadas pelo mês em que foram criadas.</p>
+    <div id="newBox">
+      <button class="btn" id="newBtn" type="button">+ Criar lista</button>
+      <div class="ed" id="newForm" hidden>
+        <input id="newNome" maxlength="60" placeholder="Nome da lista" aria-label="Nome da nova lista" autocomplete="off">
+        <button class="btn" id="newOk" type="button">Criar</button>
+        <button class="btn ghost" id="newCancel" type="button">Cancelar</button>
+      </div>
+    </div>
+    <div id="meses"></div>
+  </section>
+
+  <section id="v-upload" hidden>
+    <button class="btn ghost back" data-go="home" type="button">← Início</button>
+    <h1>Enviar sua lista</h1>
+    <p class="src">A IA lê um PDF, uma foto ou um arquivo .txt e separa nome, marca, quantidade e valor de cada item.</p>
+    <div id="p-pdf">
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="application/pdf,.pdf,text/plain,.txt,image/*">
+        <b id="dropT">Escolher arquivo</b>
+        <span>ou arraste para cá. Aceita PDF, foto da lista (JPG ou PNG) e .txt.</span>
+      </label>
+    </div>
+    <div class="scan" id="scan" hidden>
+      <div class="doc" aria-hidden="true"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i><i style="--n:5"></i><i style="--n:6"></i><i style="--n:7"></i><span class="beam"></span></div>
+      <p id="scanT" role="status"></p>
+    </div>
+    <div id="msg" role="status" hidden></div>
+    <div class="alts">
+      <button class="btn ghost" id="demo" type="button">Testar com lista de exemplo</button>
+      <button class="btn ghost" id="blank" type="button">Começar lista em branco</button>
+    </div>
+  </section>
+
+  <section id="v-review" hidden>
+    <h1>Revisar itens</h1>
+    <button class="btn jump" id="jump" type="button">↓ Ir para o fim</button>
+    <p class="src" id="rvSrc"></p>
+    <div id="rvList"></div>
+    <datalist id="cats"><option>Hortifruti</option><option>Mercearia</option><option>Laticínios</option><option>Carnes</option><option>Padaria</option><option>Bebidas</option><option>Limpeza</option><option>Higiene</option><option>Outros</option></datalist>
+    <button class="btn line" id="rvAdd" type="button">Adicionar linha</button>
+    <div id="rvMsg" role="status" class="src" hidden></div>
+    <div class="bar2">
+      <button class="btn ghost" id="rvBack" type="button">Voltar</button>
+      <button class="btn" id="rvOk" type="button">Confirmar lista</button>
+    </div>
+  </section>
+
+  <section id="v-list" hidden>
+    <button class="btn ghost back" data-go="listas" type="button">← Minhas listas</button>
+    <h1 id="ltitle">Lista de compras</h1>
+    <p class="src" id="lsrc"></p>
+    <section class="receipt" aria-label="Resumo">
+      <div class="row big"><span>Total estimado</span><b id="total">R$ 0,00</b></div>
+      <hr class="sep">
+      <div class="row"><span>Já no carrinho</span><b id="got">R$ 0,00</b></div>
+      <div class="row"><span>Falta comprar</span><b id="left">R$ 0,00</b></div>
+      <div class="track"><div id="bar"></div></div>
+      <div class="foot"><span id="count"></span><span id="hint"></span></div>
+    </section>
+    <div class="add">
+      <input id="novo" type="text" placeholder="Adicionar item" aria-label="Novo item" autocomplete="off">
+      <button class="btn" id="addBtn" type="button">Adicionar</button>
+    </div>
+    <div id="list"></div>
+    <div class="alts">
+      <button class="btn ghost" id="reset" type="button">Desmarcar todos</button>
+      <button class="btn ghost" id="again" type="button">Enviar outro PDF</button>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+const KEY='lista-compras-v2';
+const $=s=>document.querySelector(s);
+const brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function num(v){v=String(v==null?'':v).trim().replace(/[R$\s]/g,'');if(!v)return null;if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');const n=parseFloat(v);return isNaN(n)||n<0?null:n}
+const str=v=>{v=v==null?'':String(v).trim();return v&&v.toLowerCase()!=='null'?v:null};
+function load(){try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):null}catch(e){return null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+const old=load()||{};
+const db=Array.isArray(old.listas)?old:{listas:(old.itens&&old.itens.length?[{id:uid(),nome:old.nome||'Compras',src:old.src||'',criada:new Date().toISOString(),itens:old.itens}]:[])};
+let state=db.listas[0]||{nome:'Compras',src:'',itens:[]};
+let draft=[],open=null,draftSrc='',delArm=null,editId=null;
+
+/* ---------- navegação ---------- */
+function go(v){
+  ['home','listas','upload','review','list'].forEach(n=>{$('#v-'+n).hidden=n!==v});
+  ['upload','review','list'].forEach((n,i)=>{$('#s'+(i+1)).className=n===v?'on':''});
+  $('.steps').hidden=!['upload','review','list'].includes(v);
+  window.scrollTo(0,0);
+  setTimeout(jumpSync,0);
+}
+
+/* ---------- 1. envio e leitura por IA ---------- */
+const PROMPT='Você receberá uma lista de compras escrita. Extraia cada item e responda SOMENTE com JSON válido, sem texto antes ou depois e sem blocos de código.\n'
++'Formato: {"itens":[{"nome":string,"marca":string|null,"quantidade":number,"unidade":string|null,"valor":number|null,"categoria":string|null}]}\n'
++'Regras:\n- Se marca, valor ou unidade não estiverem escritos, use null. Nunca invente.\n- Se não houver quantidade, use 1.\n'
++'- "valor" é o preço unitário em reais, como número (ex: 5.49). Valores no formato brasileiro "1.234,50" viram 1234.50.\n'
++'- Se a lista tiver seções (ex: Hortifruti, Limpeza), use o título como categoria.\n- Ignore títulos, datas e anotações que não sejam produtos.\n- Se uma linha estiver ilegível, inclua o item com o texto que conseguir ler.';
+
+function msg(t){const m=$('#msg');m.hidden=!t;m.textContent=t||''}
+function busy(b,t){
+  $('#file').disabled=b;
+  $('#scan').hidden=!b;$('#p-pdf').hidden=b;
+  $('#scanT').textContent=b?t||'':'';
+  msg(b?'':t);
+}
+
+async function pageText(pdf,n){
+  let out='';
+  for(let p=1;p<=n;p++){
+    const tc=await (await pdf.getPage(p)).getTextContent();let y=null;
+    tc.items.forEach(it=>{const yy=it.transform[5];if(y!==null&&Math.abs(yy-y)>2)out+='\n';else if(y!==null)out+=' ';out+=it.str;y=yy});
+    out+='\n';
+  }
+  return out;
+}
+async function pageImages(pdf,n){
+  const imgs=[];
+  for(let p=1;p<=n;p++){
+    const pg=await pdf.getPage(p),vp=pg.getViewport({scale:1.6}),c=document.createElement('canvas');
+    c.width=vp.width;c.height=vp.height;
+    await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    imgs.push(await new Promise(r=>c.toBlob(r,'image/jpeg',0.85)));
+  }
+  return imgs;
+}
+function parseItens(t,trunc){
+  t=String(t||'').replace(/```(?:json)?/g,'');
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a<0||b<a)throw {code:'parse'};
+  let j;try{j=JSON.parse(t.slice(a,b+1))}catch(e){throw {code:trunc?'trunc':'parse'}}
+  const bl=Array.isArray(j.blocos)?j.blocos:Array.isArray(j.itens)?[{titulo:null,itens:j.itens}]:null;
+  if(!bl)throw {code:'parse'};
+  return bl.flatMap(b=>(Array.isArray(b.itens)?b.itens:[]).map(i=>({nome:str(i.nome),marca:str(i.marca),qtd:num(i.quantidade)||1,un:str(i.unidade),valor:num(i.valor),max:num(i.valor_max),obs:str(i.observacao),cat:str(i.categoria),bloco:str(b.titulo),on:true}))).filter(i=>i.nome);
+}
+const PROMPT2='Você receberá uma lista de compras, digitada ou escrita à mão. Ela pode ter vários blocos, cada um com um título (ex: "Lista de supermercado de maio", "Pro mês que tem", "Banco de memória"). Extraia os itens e responda SOMENTE com JSON válido, sem texto antes ou depois e sem blocos de código.\n'
++'Formato: {"blocos":[{"titulo":string|null,"itens":[{"nome":string,"marca":string|null,"quantidade":number,"unidade":string|null,"valor":number|null,"valor_max":number|null,"observacao":string|null,"categoria":string|null}]}]}\n'
++'Regras:\n- Crie um bloco para cada título que aparece. Se não houver títulos, use um único bloco com titulo null.\n'
++'- Se marca, valor, unidade ou observação não estiverem escritos, use null. Nunca invente.\n- Se não houver quantidade, use 1.\n'
++'- "valor" é o preço unitário em reais, como número (ex: 5.49). Formato brasileiro "1.234,50" vira 1234.50. Se houver faixa (ex: "9,50 a 10,00"), use o menor em "valor" e o maior em "valor_max".\n'
++'- Textos como "máx. 3,00" ou "(máx 5,50)" indicam o preço máximo aceito: coloque em "valor_max".\n'
++'- Use "observacao" para loja, tamanho ou detalhes entre parênteses (ex: "Atacadão", "500 g").\n'
++'- Ignore setas, riscos, bolinhas, quadradinhos e anotações que não sejam produtos. Se uma linha estiver ilegível, inclua o item com o texto que conseguir ler.'
++'- Para economizar espaço, omita os campos que forem null: inclua em cada item só o "nome" e o que estiver escrito.';
+async function imageStrips(file){
+  let bmp;
+  try{bmp=await createImageBitmap(file)}catch(e){throw {code:'imgfail'}}
+  const W=Math.min(bmp.width,1100),k=W/bmp.width,H=Math.round(bmp.height*k);
+  const sh=Math.max(Math.round(1.2e6/W),Math.ceil(H/11)),ov=Math.round(sh*.08);
+  const n=H<=sh?1:Math.ceil((H-ov)/(sh-ov)),out=[];
+  for(let i=0;i<Math.min(n,12);i++){
+    const y=H<=sh?0:Math.min(i*(sh-ov),H-sh),h=Math.min(sh,H-y);
+    const c=document.createElement('canvas');c.width=W;c.height=h;
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,h);
+    g.drawImage(bmp,0,y/k,bmp.width,h/k,0,0,W,h);
+    out.push(await new Promise(r=>c.toBlob(r,'image/jpeg',.9)));
+  }
+  return out;
+}
+async function readTxt(f){const b=await f.arrayBuffer();try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){return new TextDecoder('windows-1252').decode(b)}}
+async function handleFile(file){
+  if(!file)return;
+  const isNote=typeof file.note==='string',isTxt=!isNote&&(file.type==='text/plain'||/\.(txt|md)$/i.test(file.name));
+  const isImg=!isNote&&(/^image\//.test(file.type)||/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name));
+  if(!isNote&&!isTxt&&!isImg&&file.type!=='application/pdf'&&!/\.pdf$/i.test(file.name))return msg('Formato não aceito. Envie um PDF, uma foto (JPG ou PNG) ou um arquivo .txt.');
+  busy(true,'Lendo o conteúdo…');
+  try{
+    const sample=window.claude&&claude.use?await claude.use('sample'):null;
+    if(!sample)throw {code:'nosample'};
+    let text='',images=[],per=4;
+    const asText=isNote||isTxt;
+    if(isImg){const lim=sample.limits?await sample.limits():null;if(!lim||!lim.images)throw {code:'noimg'};per=Math.max(1,Math.min(4,lim.images.maxCount||4));images=await imageStrips(file)}else if(asText){text=isNote?file.note:await readTxt(file);if(!text.trim())throw {code:'empty'}}else{
+    if(!window.pdfjsLib)throw {code:'nolib'};
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+    text=await pageText(pdf,Math.min(pdf.numPages,10));
+    if(text.replace(/\s/g,'').length<30){
+      const lim=sample.limits?await sample.limits():null;
+      if(!lim||!lim.images)throw {code:'noimg'};
+      per=Math.max(1,Math.min(4,lim.images.maxCount||4));images=await pageImages(pdf,Math.min(pdf.numPages,3));
+    }}
+    busy(true,'A IA está identificando os itens…');
+    const input=PROMPT2+(images.length?'\n\nA lista está nas imagens anexas.'+(isImg?' São faixas consecutivas da mesma página, de cima para baixo, com um pouco de sobreposição. Não repita itens que aparecem em duas faixas.':''):'\n\n'+(asText?'Texto da nota:\n':'Texto do PDF:\n')+text);
+    let itens=[];
+    if(images.length){
+      const n=Math.ceil(images.length/per);let prev=null;
+      for(let p=0;p<n;p++){
+        busy(true,n>1?`A IA está lendo a parte ${p+1} de ${n}…`:'A IA está identificando os itens…');
+        const ctx=prev?` Esta é a parte ${p+1} de ${n}, continuação das anteriores. O último bloco da parte anterior se chamava "${prev}": se os primeiros itens desta parte não tiverem um título acima deles, coloque-os nesse bloco.`:'';
+        const r=await sample(input+ctx,{images:images.slice(p*per,(p+1)*per),cache:false});
+        const got=parseItens(r.text,r.truncated).filter(g=>!itens.slice(-5).some(x=>(x.bloco||'')===(g.bloco||'')&&x.nome.toLowerCase()===g.nome.toLowerCase()));
+        if(got.length)prev=got[got.length-1].bloco||prev;
+        itens.push(...got);
+      }
+    }else{
+      const r=await sample(input,{modelTier:'quick',cache:false});
+      itens=parseItens(r.text,r.truncated);
+    }
+    if(!itens.length)throw {code:'empty'};
+    busy(false);toReview(itens,isNote?'sua nota':file.name);
+  }catch(e){
+    const c=e&&e.code,m={
+      nosample:'A leitura por IA não está disponível nesta página. Você pode testar o fluxo com a lista de exemplo ou começar uma lista em branco.',
+      nolib:'Não consegui carregar o leitor de PDF. Verifique a conexão e tente de novo.',
+      noimg:'A leitura de imagens não está disponível aqui. Tente um PDF com texto selecionável ou um arquivo .txt.',
+      not_granted:'A permissão para usar a IA foi negada. Envie o PDF de novo e aceite a permissão.',
+      rate_limited:'Muitas leituras seguidas. Aguarde um instante e tente de novo.',
+      empty:'Não encontrei itens nesse conteúdo. Tente outro arquivo ou comece uma lista em branco.',
+      parse:'A IA respondeu em um formato inesperado. Envie o arquivo de novo.',trunc:'A resposta da IA veio cortada por ser muito longa. Tente de novo.',imgfail:'Não consegui abrir essa foto. Tente enviar em JPG ou PNG.',image_rejected:'A IA recusou a imagem (tipo, tamanho ou quantidade de partes). Tente uma foto menor em JPG ou PNG.',images_unavailable:'O envio de imagens não está disponível nesta página.',refused:'A IA não conseguiu analisar esse conteúdo.',empty_completion:'A IA não devolveu nenhum resultado. Tente de novo.',upstream_error:'Falha temporária ao falar com a IA. Tente de novo em instantes.',session_expired:'Sua sessão expirou. Entre de novo no Claude e tente outra vez.',sampling_disabled:'A IA não está disponível para a sua conta.',prompt_too_large:'O conteúdo é grande demais para uma leitura só.'}[c];
+    console.error(e);busy(false,m||'Não consegui ler esse conteúdo. Se for um PDF, confira se ele não tem senha e tente de novo. (código: '+(c||(e&&e.message)||'desconhecido')+')');
+  }
+  $('#file').value='';
+}
+$('#file').addEventListener('change',e=>handleFile(e.target.files[0]));
+const dz=$('#drop');
+['dragenter','dragover'].forEach(n=>dz.addEventListener(n,e=>{e.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(n=>dz.addEventListener(n,e=>{e.preventDefault();dz.classList.remove('over')}));
+dz.addEventListener('drop',e=>handleFile(e.dataTransfer.files[0]));
+
+
+const blankRow=()=>({nome:'',marca:null,qtd:1,un:null,valor:null,cat:null,on:true});
+$('#demo').addEventListener('click',()=>toReview([
+ ['Tomate','Hortifruti',1,'kg',null,null],['Banana prata','Hortifruti',1,'dúzia',null,6.9],['Arroz branco 5 kg','Mercearia',1,null,'Tio João',28.9],
+ ['Feijão carioca','Mercearia',2,'kg','Camil',8.49],['Macarrão espaguete','Mercearia',2,null,null,null],['Leite integral','Laticínios',6,'un',null,5.49],
+ ['Queijo mussarela','Laticínios',300,'g',null,null],['Detergente','Limpeza',3,'un','Ypê',2.79]
+].map(a=>({nome:a[0],cat:a[1],qtd:a[2],un:a[3],marca:a[4],valor:a[5],on:true})),'lista-exemplo.pdf'));
+$('#blank').addEventListener('click',()=>toReview([blankRow()],'lista em branco'));
+
+/* ---------- 2. revisão ---------- */
+function toReview(itens,src){draft=itens;draftSrc=src;rvRender();go('review')}
+function rvRow(d,i){return`<div class="rv ${d.on?'':'off'}" data-i="${i}">
+<label class="inc w"><input type="checkbox" data-f="on" ${d.on?'checked':''}>Incluir na lista</label>
+<label class="w">Nome<input data-f="nome" value="${esc(d.nome)}"></label>
+<label>Marca<input data-f="marca" value="${esc(d.marca)}" placeholder="não informada"></label>
+<label>Valor unitário (R$)<input data-f="valor" inputmode="decimal" value="${d.valor!=null?String(d.valor).replace('.',','):''}" placeholder="não informado"></label>
+<label>Quantidade<input data-f="qtd" inputmode="decimal" value="${d.qtd}"></label>
+<label>Unidade<input data-f="un" value="${esc(d.un)}" placeholder="kg, un, g"></label>
+<label>Valor máx. (R$)<input data-f="max" inputmode="decimal" value="${d.max!=null?String(d.max).replace('.',','):''}" placeholder="não informado"></label>
+<label>Observação<input data-f="obs" value="${esc(d.obs)}" placeholder="loja, tamanho"></label>
+<label class="w">Categoria<input data-f="cat" list="cats" value="${esc(d.cat)}" placeholder="Outros"></label>
+<button class="del" data-act="rm" type="button">Remover linha</button></div>`}
+function rvCount(){const ok=draft.filter(d=>d.on&&d.nome.trim()),m=new Set(ok.map(d=>d.bloco||'')).size,n=ok.length;$('#rvOk').textContent=m>1?`Criar ${m} listas (${n} itens)`:`Confirmar lista (${n} ${n===1?'item':'itens'})`}
+function blkHead(d){
+  if(!draft.some(x=>x.bloco))return '';
+  const nm=d.bloco||'',g=draft.filter(x=>(x.bloco||'')===nm);
+  return `<label class="bh"><input type="checkbox" data-blk="${esc(nm)}" ${g.some(x=>x.on)?'checked':''}><span>Salvar <b>${esc(nm||'Sem título')}</b> como lista</span><span class="mt">${g.length} ${g.length===1?'item':'itens'}</span></label>`;
+}
+function rvRender(){
+  $('#rvSrc').textContent=`${draft.length} ${draft.length===1?'linha encontrada':'linhas encontradas'} em ${draftSrc}. Os campos em amarelo não estavam no PDF. Corrija o que precisar.`;
+  $('#rvList').innerHTML=draft.map((d,i)=>(i===0||(d.bloco||'')!==(draft[i-1].bloco||'')?blkHead(d):'')+rvRow(d,i)).join('');rvCount();$('#rvMsg').hidden=true;jumpSync();
+}
+$('#rvList').addEventListener('change',e=>{
+  if(e.target.dataset.blk!==undefined){const nm=e.target.dataset.blk;draft.forEach(x=>{if((x.bloco||'')===nm)x.on=e.target.checked});rvRender();return}
+  const f=e.target.dataset.f,row=e.target.closest('.rv');if(!f||!row)return;
+  const d=draft[+row.dataset.i],v=e.target.value;
+  if(f==='on'){d.on=e.target.checked;row.classList.toggle('off',!d.on)}
+  else if(f==='nome')d.nome=v.trim();
+  else if(f==='max')d.max=num(v);
+  else if(f==='valor')d.valor=num(v);
+  else if(f==='qtd')d.qtd=num(v)||1;
+  else d[f]=str(v);
+  rvCount();
+});
+$('#rvList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act=rm]');if(!b)return;
+  draft.splice(+b.closest('.rv').dataset.i,1);rvRender();
+});
+$('#rvAdd').addEventListener('click',()=>{draft.push(blankRow());rvRender();const r=$('#rvList').lastElementChild;r.querySelector('[data-f=nome]').focus()});
+$('#rvBack').addEventListener('click',()=>go('upload'));
+$('#rvOk').addEventListener('click',()=>{
+  const ok=draft.filter(d=>d.on&&d.nome.trim());
+  if(!ok.length){const m=$('#rvMsg');m.hidden=false;m.textContent='Inclua ao menos um item com nome para criar a lista.';return}
+  const mapI=d=>({id:uid(),nome:d.nome.trim(),cat:d.cat,qtd:d.qtd,un:d.un,marca:d.marca,valor:d.valor,max:d.max,obs:d.obs,ok:false});
+  const stem=/\.(pdf|txt|md)$/i.test(draftSrc)?draftSrc.replace(/\.(pdf|txt|md)$/i,'').replace(/[-_]+/g,' ').trim():'';
+  const criada=new Date().toISOString(),grupos=new Map();
+  ok.forEach(d=>{const k=d.bloco||'';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(mapI(d))});
+  const novas=[...grupos].map(([k,itens])=>({id:uid(),nome:k||stem||'Lista de '+dShort({criada}),src:draftSrc,criada,itens}));
+  db.listas.unshift(...novas);
+  open=null;save();
+  if(novas.length===1){state=novas[0];showList()}else{delArm=null;editId=null;renderListas();go('listas')}
+});
+
+/* ---------- 3. lista com checklist ---------- */
+const sub=i=>i.valor!=null?i.qtd*i.valor:0;
+const body=i=>`<div class="nm">${esc(i.nome)}</div>${(i.marca||i.obs)?`<div class="meta">${[i.marca,i.obs].filter(Boolean).map(x=>esc(x)).join(', ')}</div>`:''}`;
+const subTxt=i=>{const q=(i.qtd!==1||i.un)?`${i.qtd}${i.un?' '+esc(i.un):''}`:'',over=i.valor!=null&&i.max!=null&&i.valor>i.max,mx=i.max!=null?`<div class="qty${over?' over':''}">${over?'acima do máx. ':'máx. '}${brl(i.max)}</div>`:'';return i.valor!=null?`<div class="price${over?' over':''}">${brl(sub(i))}</div>${q?`<div class="qty">${q} × ${brl(i.valor)}</div>`:''}${mx}`:`<div class="price"><span class="ph">+ valor</span></div>${q?`<div class="qty">${q}</div>`:''}${mx}`};
+function summary(){
+  const it=state.itens,ok=it.filter(i=>i.ok);
+  const tot=it.reduce((s,i)=>s+sub(i),0),got=ok.reduce((s,i)=>s+sub(i),0),sem=it.filter(i=>i.valor==null).length;
+  $('#total').textContent=brl(tot);$('#got').textContent=brl(got);$('#left').textContent=brl(tot-got);
+  $('#count').textContent=`${ok.length} de ${it.length} itens`;
+  $('#bar').style.width=(it.length?ok.length/it.length*100:0)+'%';
+  $('#hint').textContent=sem?`${sem} sem valor`:'Todos com valor';
+}
+function panel(i){return`<div class="panel">
+ <label class="w">Nome<input data-f="nome" value="${esc(i.nome)}"></label>
+ <label>Marca<input data-f="marca" value="${esc(i.marca)}" placeholder="Ex.: Tio João"></label>
+ <label>Valor unitário (R$)<input data-f="valor" inputmode="decimal" value="${i.valor!=null?String(i.valor).replace('.',','):''}" placeholder="0,00"></label>
+ <label>Quantidade<input data-f="qtd" inputmode="decimal" value="${i.qtd}"></label>
+ <label>Unidade<input data-f="un" value="${esc(i.un)}" placeholder="kg, un, g"></label>
+ <label>Valor máx. (R$)<input data-f="max" inputmode="decimal" value="${i.max!=null?String(i.max).replace('.',','):''}" placeholder="0,00"></label>
+ <label>Observação<input data-f="obs" value="${esc(i.obs)}" placeholder="loja, tamanho"></label>
+ <button class="del" data-act="del" type="button">Remover item</button></div>`}
+function render(){
+  summary();
+  const groups={};
+  state.itens.forEach(i=>{(groups[i.cat||'Outros']=groups[i.cat||'Outros']||[]).push(i)});
+  let h='';
+  for(const c in groups){
+    const g=groups[c].slice().sort((a,b)=>a.ok-b.ok);
+    h+=`<h2>${esc(c)}</h2><ul class="l">`+g.map(i=>`<li class="item ${i.ok?'done':''}" data-id="${i.id}"><div class="line"><button class="chk" data-act="chk" type="button" aria-pressed="${i.ok}" aria-label="Marcar ${esc(i.nome)}">✓</button><div class="body" data-act="open">${body(i)}</div><div class="sub">${subTxt(i)}</div></div>${open===i.id?panel(i):''}</li>`).join('')+'</ul>';
+  }
+  $('#list').innerHTML=h||'<p class="src">Nenhum item na lista. Adicione o primeiro acima.</p>';
+}
+function showList(){$('#ltitle').textContent=state.nome;$('#lsrc').textContent=`${dShort(state)?'Criada em '+dShort(state)+'. ':''}${state.src?'Extraída de '+state.src+'. ':''}Toque em um item para editar.`;render();go('list')}
+const find=li=>state.itens.find(i=>i.id===li.dataset.id);
+$('#list').addEventListener('click',e=>{
+  const li=e.target.closest('li.item');if(!li)return;
+  const a=e.target.closest('[data-act]'),act=a&&a.dataset.act,it=find(li);
+  if(act==='chk'){it.ok=!it.ok;save();render()}
+  else if(act==='open'){open=open===it.id?null:it.id;render()}
+  else if(act==='del'){state.itens=state.itens.filter(x=>x!==it);open=null;save();render()}
+});
+$('#list').addEventListener('change',e=>{
+  const f=e.target.dataset.f,li=e.target.closest('li.item');if(!f||!li)return;
+  const it=find(li),v=e.target.value.trim();
+  if(f==='nome')it.nome=v||it.nome;
+  else if(f==='marca')it.marca=v||null;
+  else if(f==='un')it.un=v||null;
+  else if(f==='valor')it.valor=num(v);
+  else if(f==='max')it.max=num(v);
+  else if(f==='obs')it.obs=v||null;
+  else if(f==='qtd')it.qtd=num(v)||1;
+  save();
+  li.querySelector('.body').innerHTML=body(it);
+  li.querySelector('.sub').innerHTML=subTxt(it);
+  summary();
+});
+function add(){
+  const el=$('#novo'),n=el.value.trim();if(!n)return;
+  const it={id:uid(),nome:n,cat:null,qtd:1,un:null,marca:null,valor:null,ok:false};state.itens.push(it);open=it.id;el.value='';save();render();
+}
+$('#addBtn').addEventListener('click',add);
+$('#novo').addEventListener('keydown',e=>{if(e.key==='Enter')add()});
+$('#reset').addEventListener('click',()=>{state.itens.forEach(i=>i.ok=false);save();render()});
+$('#again').addEventListener('click',()=>{msg('');go('upload')});
+
+/* ---------- início e listas por mês ---------- */
+const listTotal=l=>l.itens.reduce((s,i)=>s+(i.valor!=null?i.qtd*i.valor:0),0);
+const dKey=l=>{const d=new Date(l.criada);return isNaN(d)?'0000-00':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const dShort=l=>{const d=new Date(l.criada);return isNaN(d)?'':d.toLocaleDateString('pt-BR',{day:'numeric',month:'short'})};
+function mesLabel(k){const [y,m]=k.split('-').map(Number);if(!y)return 'Sem data';const s=new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});return s[0].toUpperCase()+s.slice(1)}
+function updateHome(){const n=db.listas.length,m=new Set(db.listas.map(dKey)).size;$('#homeInfo').textContent=n?`${n} ${n===1?'lista':'listas'} em ${m} ${m===1?'mês':'meses'}`:'Nenhuma lista criada ainda'}
+function renderListas(){
+  const g={};db.listas.forEach(l=>(g[dKey(l)]=g[dKey(l)]||[]).push(l));
+  const keys=Object.keys(g).sort().reverse();
+  $('#meses').innerHTML=keys.length?keys.map(k=>{
+    const ls=g[k].slice().sort((a,b)=>String(b.criada).localeCompare(String(a.criada)));
+    return `<h2 class="mh"><span>${esc(mesLabel(k))}</span><span class="mt">${brl(ls.reduce((s,l)=>s+listTotal(l),0))}</span></h2><ul class="l">`+ls.map(l=>{
+      const ok=l.itens.filter(i=>i.ok).length;
+      if(editId===l.id)return `<li class="lc"><div class="ed"><input data-rn="${l.id}" value="${esc(l.nome)}" maxlength="60" aria-label="Nome da lista"><button class="btn" data-save="${l.id}" type="button">Salvar</button><button class="btn ghost" data-cancel="1" type="button">Cancelar</button></div></li>`;
+      return `<li class="lc"><button class="lm" data-open="${l.id}" type="button"><span class="nm">${esc(l.nome)}</span><span class="meta">${esc(dShort(l))}, ${ok} de ${l.itens.length} itens</span></button><div class="sub"><div class="price">${brl(listTotal(l))}</div></div><div class="acts"><button class="xr" data-ren="${l.id}" type="button">Renomear</button><button class="xd" data-del="${l.id}" type="button">${delArm===l.id?'Toque de novo para apagar':'Apagar'}</button></div></li>`}).join('')+'</ul>'}).join(''):'<p class="src">Você ainda não tem listas. Crie uma lista acima ou envie um PDF, uma foto ou um arquivo .txt.</p>';
+}
+function showHome(){updateHome();go('home')}
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');
+  if(g){const v=g.dataset.go;if(v==='home')showHome();else if(v==='listas'){delArm=null;editId=null;newOpen(false);renderListas();go('listas')}else{msg('');go(v)}return}
+  const o=e.target.closest('[data-open]');
+  if(o){const l=db.listas.find(x=>x.id===o.dataset.open);if(l){state=l;open=null;showList()}return}
+  const d=e.target.closest('[data-del]');
+  if(d){editId=null;if(delArm===d.dataset.del){db.listas=db.listas.filter(x=>x.id!==d.dataset.del);delArm=null;save()}else delArm=d.dataset.del;renderListas();updateHome();return}
+  const r=e.target.closest('[data-ren]');
+  if(r){editId=r.dataset.ren;delArm=null;renderListas();const i=document.querySelector('[data-rn]');if(i){i.focus();i.select()}return}
+  const s=e.target.closest('[data-save]');
+  if(s){saveName(s.dataset.save);return}
+  if(e.target.closest('[data-cancel]')){editId=null;renderListas()}
+});
+const jump=$('#jump');
+function jumpEnd(){return document.documentElement.scrollHeight-window.innerHeight-window.scrollY<200}
+function jumpSync(){const max=document.documentElement.scrollHeight-window.innerHeight;jump.hidden=max<400;jump.textContent=jumpEnd()?'↑ Ir para o início':'↓ Ir para o fim'}
+jump.addEventListener('click',()=>{window.scrollTo({top:jumpEnd()?0:document.documentElement.scrollHeight,behavior:'auto'});setTimeout(jumpSync,50)});
+window.addEventListener('scroll',jumpSync,{passive:true});
+window.addEventListener('resize',jumpSync);
+function newOpen(b){$('#newBtn').hidden=b;$('#newForm').hidden=!b;if(b){$('#newNome').value='';$('#newNome').focus()}}
+function newCreate(){
+  const criada=new Date().toISOString(),nome=$('#newNome').value.trim()||'Lista de '+dShort({criada});
+  state={id:uid(),nome,src:'',criada,itens:[]};db.listas.unshift(state);open=null;save();newOpen(false);showList();$('#novo').focus();
+}
+$('#newBtn').addEventListener('click',()=>newOpen(true));
+$('#newCancel').addEventListener('click',()=>newOpen(false));
+$('#newOk').addEventListener('click',newCreate);
+$('#newNome').addEventListener('keydown',e=>{if(e.key==='Enter')newCreate();else if(e.key==='Escape')newOpen(false)});
+function saveName(id){const l=db.listas.find(x=>x.id===id),el=document.querySelector('[data-rn]'),v=el?el.value.trim():'';if(l&&v){l.nome=v;save()}editId=null;renderListas()}
+document.addEventListener('keydown',e=>{const t=e.target.closest&&e.target.closest('[data-rn]');if(!t)return;if(e.key==='Enter')saveName(t.dataset.rn);else if(e.key==='Escape'){editId=null;renderListas()}});
+showHome();
+</script>
+</body>
+</html>

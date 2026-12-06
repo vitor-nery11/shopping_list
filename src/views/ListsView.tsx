@@ -1,0 +1,246 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ShoppingList } from '../types/shopping';
+import {
+  formatBRL,
+  formatMonthLabel,
+  formatShortDate,
+  listTotal,
+  monthKey,
+} from '../utils/format';
+
+interface ListsViewProps {
+  lists: ShoppingList[];
+  onBackHome: () => void;
+  onOpenList: (listId: string) => void;
+  onCreateList: (name: string) => void;
+  onRenameList: (listId: string, newName: string) => void;
+  onDeleteList: (listId: string) => void;
+}
+
+export function ListsView({
+  lists,
+  onBackHome,
+  onOpenList,
+  onCreateList,
+  onRenameList,
+  onDeleteList,
+}: ListsViewProps) {
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
+  const [deleteArmedId, setDeleteArmedId] = useState<string | null>(null);
+
+  const newInputRef = useRef<HTMLInputElement>(null);
+  const renameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (creating) {
+      newInputRef.current?.focus();
+    }
+  }, [creating]);
+
+  useEffect(() => {
+    if (editingId) {
+      renameInputRef.current?.focus();
+      renameInputRef.current?.select();
+    }
+  }, [editingId]);
+
+  const groupedByMonth = useMemo(() => {
+    const groups: Record<string, ShoppingList[]> = {};
+    lists.forEach((list) => {
+      const key = monthKey(list.criada);
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(list);
+    });
+
+    return Object.keys(groups)
+      .sort()
+      .reverse()
+      .map((key) => ({
+        key,
+        label: formatMonthLabel(key),
+        items: groups[key]
+          .slice()
+          .sort((a, b) => String(b.criada).localeCompare(String(a.criada))),
+      }));
+  }, [lists]);
+
+  const handleConfirmCreate = () => {
+    onCreateList(newName);
+    setNewName('');
+    setCreating(false);
+  };
+
+  const handleStartRename = (list: ShoppingList) => {
+    setDeleteArmedId(null);
+    setEditingId(list.id);
+    setEditingName(list.nome);
+  };
+
+  const handleSaveRename = (listId: string) => {
+    if (editingName.trim()) {
+      onRenameList(listId, editingName);
+    }
+    setEditingId(null);
+  };
+
+  const handleDeleteClick = (listId: string) => {
+    setEditingId(null);
+    if (deleteArmedId === listId) {
+      onDeleteList(listId);
+      setDeleteArmedId(null);
+    } else {
+      setDeleteArmedId(listId);
+    }
+  };
+
+  return (
+    <section>
+      <button className="btn ghost back" type="button" onClick={onBackHome}>
+        ← Início
+      </button>
+      <h1>Minhas listas</h1>
+      <p className="src">Organizadas pelo mês em que foram criadas.</p>
+
+      <div className="new-box">
+        {!creating ? (
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              setNewName('');
+              setCreating(true);
+            }}
+          >
+            + Criar lista
+          </button>
+        ) : (
+          <div className="ed">
+            <input
+              ref={newInputRef}
+              maxLength={60}
+              placeholder="Nome da lista"
+              aria-label="Nome da nova lista"
+              autoComplete="off"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleConfirmCreate();
+                else if (e.key === 'Escape') setCreating(false);
+              }}
+            />
+            <button className="btn" type="button" onClick={handleConfirmCreate}>
+              Criar
+            </button>
+            <button
+              className="btn ghost"
+              type="button"
+              onClick={() => setCreating(false)}
+            >
+              Cancelar
+            </button>
+          </div>
+        )}
+      </div>
+
+      {groupedByMonth.length === 0 ? (
+        <p className="src">
+          Você ainda não tem listas. Crie uma lista acima ou envie um PDF, uma foto ou
+          um arquivo .txt.
+        </p>
+      ) : (
+        groupedByMonth.map((group) => {
+          const monthSum = group.items.reduce((sum, list) => sum + listTotal(list), 0);
+          return (
+            <div key={group.key}>
+              <h2 className="mh">
+                <span>{group.label}</span>
+                <span className="mt">{formatBRL(monthSum)}</span>
+              </h2>
+              <ul className="l">
+                {group.items.map((list) => {
+                  const checkedCount = list.itens.filter((item) => item.ok).length;
+
+                  if (editingId === list.id) {
+                    return (
+                      <li key={list.id} className="lc">
+                        <div className="ed">
+                          <input
+                            ref={renameInputRef}
+                            maxLength={60}
+                            aria-label="Nome da lista"
+                            value={editingName}
+                            onChange={(e) => setEditingName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleSaveRename(list.id);
+                              else if (e.key === 'Escape') setEditingId(null);
+                            }}
+                          />
+                          <button
+                            className="btn"
+                            type="button"
+                            onClick={() => handleSaveRename(list.id)}
+                          >
+                            Salvar
+                          </button>
+                          <button
+                            className="btn ghost"
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  }
+
+                  return (
+                    <li key={list.id} className="lc">
+                      <button
+                        className="lm"
+                        type="button"
+                        onClick={() => onOpenList(list.id)}
+                      >
+                        <span className="nm">{list.nome}</span>
+                        <span className="meta">
+                          {formatShortDate(list.criada)}, {checkedCount} de{' '}
+                          {list.itens.length} itens
+                        </span>
+                      </button>
+
+                      <div className="sub">
+                        <div className="price">{formatBRL(listTotal(list))}</div>
+                      </div>
+
+                      <div className="acts">
+                        <button
+                          className="xr"
+                          type="button"
+                          onClick={() => handleStartRename(list)}
+                        >
+                          Renomear
+                        </button>
+                        <button
+                          className="xd"
+                          type="button"
+                          onClick={() => handleDeleteClick(list.id)}
+                        >
+                          {deleteArmedId === list.id
+                            ? 'Toque de novo para apagar'
+                            : 'Apagar'}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })
+      )}
+    </section>
+  );
+}
