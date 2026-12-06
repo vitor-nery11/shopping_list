@@ -1,16 +1,115 @@
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
 import { AuthBar } from './components/AuthBar';
 import { StepsIndicator } from './components/StepsIndicator';
 import { useAuth } from './hooks/useAuth';
 import { useShoppingLists } from './hooks/useShoppingLists';
-import type { DraftItem, ViewName } from './types/shopping';
+import {
+  clearDraftSession,
+  loadDraftSession,
+  saveDraftSession,
+} from './services/storage';
+import type { DraftItem, ShoppingItem, ShoppingList, ViewName } from './types/shopping';
 import { HomeView } from './views/HomeView';
 import { ListDetailView } from './views/ListDetailView';
 import { ListsView } from './views/ListsView';
 import { ReviewView } from './views/ReviewView';
 import { UploadView } from './views/UploadView';
 
+function pathnameToView(pathname: string): ViewName {
+  if (pathname === '/enviar') return 'upload';
+  if (pathname === '/revisar') return 'review';
+  if (pathname === '/listas') return 'listas';
+  if (pathname.startsWith('/listas/')) return 'list';
+  return 'home';
+}
+
+interface ListDetailRouteProps {
+  lists: ShoppingList[];
+  loading: boolean;
+  onBackLists: () => void;
+  onGoUpload: () => void;
+  onAddItem: (listId: string, name: string) => ShoppingItem | null;
+  onToggleItem: (listId: string, itemId: string) => void;
+  onUpdateItem: (listId: string, itemId: string, patch: Partial<ShoppingItem>) => void;
+  onDeleteItem: (listId: string, itemId: string) => void;
+  onUncheckAll: (listId: string) => void;
+}
+
+function ListDetailRoute({
+  lists,
+  loading,
+  onBackLists,
+  onGoUpload,
+  onAddItem,
+  onToggleItem,
+  onUpdateItem,
+  onDeleteItem,
+  onUncheckAll,
+}: ListDetailRouteProps) {
+  const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  const focusQuickAdd = Boolean(
+    (location.state as { focusQuickAdd?: boolean } | null)?.focusQuickAdd
+  );
+
+  const activeList = lists.find((list) => list.id === id) ?? null;
+
+  if (!activeList) {
+    if (loading) {
+      return (
+        <section className="page-section" aria-busy="true" aria-label="Carregando lista">
+          <div className="skeleton skeleton-title" />
+          <div className="skeleton skeleton-card" />
+          <div className="skeleton skeleton-row" />
+          <div className="skeleton skeleton-row" />
+        </section>
+      );
+    }
+
+    return (
+      <section className="page-section">
+        <button className="btn ghost back" type="button" onClick={onBackLists}>
+          ← Minhas listas
+        </button>
+        <div className="empty-card">
+          <b>Lista não encontrada</b>
+          <span>Ela pode ter sido apagada ou pertence a outra conta.</span>
+          <button className="btn" type="button" onClick={onBackLists}>
+            Ver minhas listas
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <ListDetailView
+      key={activeList.id}
+      list={activeList}
+      focusQuickAdd={focusQuickAdd}
+      onBackLists={onBackLists}
+      onGoUpload={onGoUpload}
+      onAddItem={(name) => onAddItem(activeList.id, name)}
+      onToggleItem={(itemId) => onToggleItem(activeList.id, itemId)}
+      onUpdateItem={(itemId, patch) => onUpdateItem(activeList.id, itemId, patch)}
+      onDeleteItem={(itemId) => onDeleteItem(activeList.id, itemId)}
+      onUncheckAll={() => onUncheckAll(activeList.id)}
+    />
+  );
+}
+
 export function App() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const {
     user,
     loading: authLoading,
@@ -41,24 +140,38 @@ export function App() {
     uncheckAllItems,
   } = useShoppingLists(user?.id ?? null);
 
-  const [view, setView] = useState<ViewName>('home');
-  const [activeListId, setActiveListId] = useState<string | null>(null);
-  const [focusQuickAdd, setFocusQuickAdd] = useState(false);
-  const [draftItems, setDraftItems] = useState<DraftItem[]>([]);
-  const [draftSource, setDraftSource] = useState('');
-
-  const activeList = lists.find((list) => list.id === activeListId) ?? null;
-  const effectiveView: ViewName =
-    view === 'list' && !activeList && !syncLoading ? 'listas' : view;
+  const [draftSession, setDraftSession] = useState(() => loadDraftSession());
+  const currentView = pathnameToView(location.pathname);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [effectiveView]);
+  }, [location.pathname]);
 
-  const handleOpenList = (listId: string, focusAdd = false) => {
-    setActiveListId(listId);
-    setFocusQuickAdd(focusAdd);
-    setView('list');
+  useEffect(() => {
+    saveDraftSession(draftSession);
+  }, [draftSession]);
+
+  const handleNavigateView = (view: ViewName) => {
+    switch (view) {
+      case 'home':
+        navigate('/');
+        break;
+      case 'listas':
+        navigate('/listas');
+        break;
+      case 'upload':
+        navigate('/enviar');
+        break;
+      case 'review':
+        navigate('/revisar');
+        break;
+      default:
+        navigate('/');
+    }
+  };
+
+  const handleOpenList = (listId: string, focusQuickAdd = false) => {
+    navigate(`/listas/${listId}`, { state: { focusQuickAdd } });
   };
 
   const handleCreateEmptyList = (name: string) => {
@@ -67,18 +180,34 @@ export function App() {
   };
 
   const handleExtracted = (items: DraftItem[], sourceName: string) => {
-    setDraftItems(items);
-    setDraftSource(sourceName);
-    setView('review');
+    setDraftSession({ items, sourceName });
+    navigate('/revisar');
   };
 
   const handleConfirmDraft = () => {
-    const createdLists = createListsFromDraft(draftItems, draftSource);
-    if (createdLists.length === 1) {
-      handleOpenList(createdLists[0].id, false);
-    } else if (createdLists.length > 1) {
-      setView('listas');
-    }
+    const createdLists = createListsFromDraft(
+      draftSession.items,
+      draftSession.sourceName
+    );
+    if (createdLists.length === 0) return;
+
+    clearDraftSession();
+    startTransition(() => {
+      setDraftSession({ items: [], sourceName: '' });
+      if (createdLists.length === 1) {
+        navigate(`/listas/${createdLists[0].id}`, { replace: true });
+      } else {
+        navigate('/listas', { replace: true });
+      }
+    });
+  };
+
+  const handleBackFromReview = () => {
+    clearDraftSession();
+    startTransition(() => {
+      setDraftSession({ items: [], sourceName: '' });
+      navigate('/enviar');
+    });
   };
 
   return (
@@ -100,52 +229,73 @@ export function App() {
         onRetrySync={reloadFromCloud}
       />
 
-      <StepsIndicator currentView={effectiveView} />
+      <StepsIndicator currentView={currentView} />
 
-      {effectiveView === 'home' && <HomeView lists={lists} onNavigate={setView} />}
-
-      {effectiveView === 'listas' && (
-        <ListsView
-          lists={lists}
-          onBackHome={() => setView('home')}
-          onOpenList={(id) => handleOpenList(id, false)}
-          onCreateList={handleCreateEmptyList}
-          onRenameList={renameList}
-          onDeleteList={deleteList}
+      <Routes>
+        <Route
+          path="/"
+          element={<HomeView lists={lists} onNavigate={handleNavigateView} />}
         />
-      )}
-
-      {effectiveView === 'upload' && (
-        <UploadView
-          onBackHome={() => setView('home')}
-          onExtracted={handleExtracted}
+        <Route
+          path="/listas"
+          element={
+            <ListsView
+              lists={lists}
+              loading={syncLoading}
+              onBackHome={() => navigate('/')}
+              onGoUpload={() => navigate('/enviar')}
+              onOpenList={(id) => handleOpenList(id, false)}
+              onCreateList={handleCreateEmptyList}
+              onRenameList={renameList}
+              onDeleteList={deleteList}
+            />
+          }
         />
-      )}
-
-      {effectiveView === 'review' && (
-        <ReviewView
-          draftItems={draftItems}
-          sourceName={draftSource}
-          onChangeDraft={setDraftItems}
-          onBackUpload={() => setView('upload')}
-          onConfirm={handleConfirmDraft}
+        <Route
+          path="/listas/:id"
+          element={
+            <ListDetailRoute
+              lists={lists}
+              loading={syncLoading}
+              onBackLists={() => navigate('/listas')}
+              onGoUpload={() => navigate('/enviar')}
+              onAddItem={addItemToList}
+              onToggleItem={toggleItemChecked}
+              onUpdateItem={updateItem}
+              onDeleteItem={deleteItem}
+              onUncheckAll={uncheckAllItems}
+            />
+          }
         />
-      )}
-
-      {effectiveView === 'list' && activeList && (
-        <ListDetailView
-          key={activeList.id}
-          list={activeList}
-          focusQuickAdd={focusQuickAdd}
-          onBackLists={() => setView('listas')}
-          onGoUpload={() => setView('upload')}
-          onAddItem={(name) => addItemToList(activeList.id, name)}
-          onToggleItem={(itemId) => toggleItemChecked(activeList.id, itemId)}
-          onUpdateItem={(itemId, patch) => updateItem(activeList.id, itemId, patch)}
-          onDeleteItem={(itemId) => deleteItem(activeList.id, itemId)}
-          onUncheckAll={() => uncheckAllItems(activeList.id)}
+        <Route
+          path="/enviar"
+          element={
+            <UploadView
+              onBackHome={() => navigate('/')}
+              onExtracted={handleExtracted}
+            />
+          }
         />
-      )}
+        <Route
+          path="/revisar"
+          element={
+            draftSession.items.length > 0 ? (
+              <ReviewView
+                draftItems={draftSession.items}
+                sourceName={draftSession.sourceName}
+                onChangeDraft={(items) =>
+                  setDraftSession((prev) => ({ ...prev, items }))
+                }
+                onBackUpload={handleBackFromReview}
+                onConfirm={handleConfirmDraft}
+              />
+            ) : (
+              <Navigate to="/enviar" replace />
+            )
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </main>
   );
 }

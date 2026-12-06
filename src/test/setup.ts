@@ -11,4 +11,5 @@ Object.defineProperty(window, 'scrollTo', {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
 });

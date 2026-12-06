@@ -10,7 +10,9 @@ import {
 
 interface ListsViewProps {
   lists: ShoppingList[];
+  loading?: boolean;
   onBackHome: () => void;
+  onGoUpload: () => void;
   onOpenList: (listId: string) => void;
   onCreateList: (name: string) => void;
   onRenameList: (listId: string, newName: string) => void;
@@ -19,7 +21,9 @@ interface ListsViewProps {
 
 export function ListsView({
   lists,
+  loading = false,
   onBackHome,
+  onGoUpload,
   onOpenList,
   onCreateList,
   onRenameList,
@@ -97,25 +101,34 @@ export function ListsView({
   };
 
   return (
-    <section>
+    <section className="page-section">
       <button className="btn ghost back" type="button" onClick={onBackHome}>
         ← Início
       </button>
-      <h1>Minhas listas</h1>
-      <p className="src">Organizadas pelo mês em que foram criadas.</p>
+
+      <header className="page-header">
+        <span className="home-eyebrow">Histórico mensal</span>
+        <h1>Minhas listas</h1>
+        <p className="src">Organizadas pelo mês em que foram criadas.</p>
+      </header>
 
       <div className="new-box">
         {!creating ? (
-          <button
-            className="btn"
-            type="button"
-            onClick={() => {
-              setNewName('');
-              setCreating(true);
-            }}
-          >
-            + Criar lista
-          </button>
+          <div className="lists-toolbar">
+            <button
+              className="btn"
+              type="button"
+              onClick={() => {
+                setNewName('');
+                setCreating(true);
+              }}
+            >
+              + Criar lista
+            </button>
+            <button className="btn line" type="button" onClick={onGoUpload}>
+              Enviar arquivo
+            </button>
+          </div>
         ) : (
           <div className="ed">
             <input
@@ -145,16 +158,27 @@ export function ListsView({
         )}
       </div>
 
-      {groupedByMonth.length === 0 ? (
-        <p className="src">
-          Você ainda não tem listas. Crie uma lista acima ou envie um PDF, uma foto ou
-          um arquivo .txt.
-        </p>
+      <hr className="page-divider" />
+
+      {loading && lists.length === 0 ? (
+        <div className="skeleton-stack" aria-busy="true" aria-label="Carregando listas">
+          <div className="skeleton skeleton-heading" />
+          <div className="skeleton skeleton-row" />
+          <div className="skeleton skeleton-row" />
+        </div>
+      ) : groupedByMonth.length === 0 ? (
+        <div className="empty-card">
+          <b>Nenhuma lista por aqui</b>
+          <span>
+            Você ainda não tem listas. Crie uma lista acima ou envie um PDF, uma foto ou
+            um arquivo .txt.
+          </span>
+        </div>
       ) : (
         groupedByMonth.map((group) => {
           const monthSum = group.items.reduce((sum, list) => sum + listTotal(list), 0);
           return (
-            <div key={group.key}>
+            <div key={group.key} className="month-group">
               <h2 className="mh">
                 <span>{group.label}</span>
                 <span className="mt">{formatBRL(monthSum)}</span>

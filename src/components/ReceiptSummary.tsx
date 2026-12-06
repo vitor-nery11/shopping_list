@@ -20,13 +20,15 @@ export function ReceiptSummary({ items }: ReceiptSummaryProps) {
         <b>{formatBRL(total)}</b>
       </div>
       <hr className="sep" />
-      <div className="row">
-        <span>Já no carrinho</span>
-        <b>{formatBRL(inCart)}</b>
-      </div>
-      <div className="row">
-        <span>Falta comprar</span>
-        <b>{formatBRL(remaining)}</b>
+      <div className="receipt-grid">
+        <div className="receipt-stat">
+          <span>Já no carrinho</span>
+          <b>{formatBRL(inCart)}</b>
+        </div>
+        <div className="receipt-stat">
+          <span>Falta comprar</span>
+          <b>{formatBRL(remaining)}</b>
+        </div>
       </div>
       <div className="track">
         <div className="bar-fill" style={{ width: `${progressPercent}%` }} />

@@ -60,38 +60,63 @@ export function UploadView({ onBackHome, onExtracted }: UploadViewProps) {
   };
 
   return (
-    <section>
+    <section className="page-section">
       <button className="btn ghost back" type="button" onClick={onBackHome}>
         ← Início
       </button>
-      <h1>Enviar sua lista</h1>
-      <p className="src">
-        A IA lê um PDF, uma foto ou um arquivo .txt e separa nome, marca, quantidade e
-        valor de cada item.
-      </p>
+
+      <header className="page-header">
+        <span className="home-eyebrow">Leitura por IA</span>
+        <h1>Enviar sua lista</h1>
+        <p className="src">
+          A IA lê um PDF, uma foto ou um arquivo .txt e separa nome, marca, quantidade e
+          valor de cada item.
+        </p>
+      </header>
+
+      <hr className="page-divider" />
 
       <ApiKeyConfig onKeyChanged={() => setErrorMessage(null)} />
 
       {!busyMessage ? (
-        <div>
-          <label
-            className={`drop ${isDragging ? 'over' : ''}`}
-            onDragEnter={handleDragOver}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/pdf,.pdf,text/plain,.txt,.md,image/*"
-              disabled={Boolean(busyMessage)}
-              onChange={(e) => void handleFile(e.target.files?.[0])}
-            />
-            <b>Escolher arquivo</b>
-            <span>ou arraste para cá. Aceita PDF, foto da lista (JPG ou PNG) e .txt.</span>
-          </label>
-        </div>
+        <label
+          className={`drop ${isDragging ? 'over' : ''}`}
+          onDragEnter={handleDragOver}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/pdf,.pdf,text/plain,.txt,.md,image/*"
+            disabled={Boolean(busyMessage)}
+            onChange={(e) => void handleFile(e.target.files?.[0])}
+          />
+          <span className="drop-icon" aria-hidden="true">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </span>
+          <b>Escolher arquivo</b>
+          <span>ou arraste para cá para iniciar a leitura.</span>
+          <div className="drop-pills" aria-hidden="true">
+            <span className="notion-pill">PDF</span>
+            <span className="notion-pill">JPG / PNG</span>
+            <span className="notion-pill">.txt</span>
+          </div>
+        </label>
       ) : (
         <ScanAnimation message={busyMessage} />
       )}
@@ -104,7 +129,7 @@ export function UploadView({ onBackHome, onExtracted }: UploadViewProps) {
 
       <div className="alts">
         <button
-          className="btn ghost"
+          className="btn line"
           type="button"
           disabled={Boolean(busyMessage)}
           onClick={() => onExtracted(createDemoDraftItems(), 'lista-exemplo.pdf')}

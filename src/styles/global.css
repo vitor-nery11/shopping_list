@@ -1072,6 +1072,204 @@ input[data-f='valor']:placeholder-shown::placeholder {
   overflow-wrap: anywhere;
 }
 
+/* ---------- Padronização editorial Notion nas páginas internas ---------- */
+.page-section {
+  padding-top: 6px;
+}
+
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.page-header .src {
+  margin-bottom: 0;
+}
+
+.page-divider {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 20px 0;
+}
+
+.page-pills,
+.page-meta-props {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.page-hint {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.drop-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.drop-pills {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.lists-toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.month-group {
+  margin-bottom: 8px;
+}
+
+.empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  margin-top: 12px;
+}
+
+.empty-card b {
+  font-size: 0.96rem;
+}
+
+.empty-card span {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.empty-card .btn {
+  margin-top: 6px;
+}
+
+.receipt {
+  margin-top: 18px;
+}
+
+.receipt-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 2px 0 4px;
+}
+
+.receipt-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.receipt-stat span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.receipt-stat b {
+  font-size: 1.05rem;
+}
+
+.cat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cat-count {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.bh-count {
+  margin-left: auto;
+}
+
+.danger-text {
+  color: var(--danger) !important;
+}
+
+.lc:hover,
+.item:hover > .line {
+  background: var(--surface-subtle);
+}
+
+/* Skeleton loading monocromático */
+.skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton {
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  animation: pulse-mono 1.4s ease-in-out infinite;
+}
+
+.skeleton-title {
+  height: 36px;
+  width: 55%;
+  margin-bottom: 14px;
+}
+
+.skeleton-heading {
+  height: 20px;
+  width: 35%;
+}
+
+.skeleton-card {
+  height: 124px;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.skeleton-row {
+  height: 64px;
+  width: 100%;
+}
+
+@keyframes pulse-mono {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    opacity: 0.8;
+  }
+}
+
 @media (max-width: 520px) {
   main {
     padding: 16px 16px 56px;

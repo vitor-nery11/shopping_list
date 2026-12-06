@@ -59,17 +59,21 @@ export function ListDetailView({
   };
 
   const shortDate = formatShortDate(list.criada);
-  const subtitle = `${shortDate ? `Criada em ${shortDate}. ` : ''}${
-    list.src ? `Extraída de ${list.src}. ` : ''
-  }Toque em um item para editar.`;
 
   return (
-    <section>
+    <section className="page-section">
       <button className="btn ghost back" type="button" onClick={onBackLists}>
         ← Minhas listas
       </button>
-      <h1>{list.nome}</h1>
-      <p className="src">{subtitle}</p>
+
+      <header className="page-header">
+        <h1>{list.nome}</h1>
+        <div className="page-meta-props">
+          {shortDate && <span className="notion-pill">Criada em {shortDate}</span>}
+          {list.src && <span className="notion-pill">Origem: {list.src}</span>}
+          <span className="page-hint">Toque em um item para editar.</span>
+        </div>
+      </header>
 
       <ReceiptSummary items={list.itens} />
 
@@ -92,11 +96,17 @@ export function ListDetailView({
       </div>
 
       {groupedCategories.length === 0 ? (
-        <p className="src">Nenhum item na lista. Adicione o primeiro acima.</p>
+        <div className="empty-card">
+          <b>Lista vazia</b>
+          <span>Nenhum item na lista. Adicione o primeiro acima.</span>
+        </div>
       ) : (
         groupedCategories.map(({ category, items }) => (
-          <div key={category}>
-            <h2>{category}</h2>
+          <div key={category} className="cat-group">
+            <h2 className="cat-head">
+              <span>{category}</span>
+              <span className="cat-count">{items.length}</span>
+            </h2>
             <ul className="l">
               {items.map((item) => (
                 <ShoppingItemRow

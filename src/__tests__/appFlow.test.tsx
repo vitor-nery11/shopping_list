@@ -1,12 +1,17 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import App from '../App';
 
 describe('Full shopping list user flow (E2E integration)', () => {
   it('completes Home -> Upload (demo) -> Review -> Checklist -> Lists rename & 2-tap delete', async () => {
     const user = userEvent.setup();
-    render(<App />);
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    );
 
     // 1. Tela inicial
     expect(screen.getByRole('heading', { name: 'Lista de compras' })).toBeInTheDocument();
