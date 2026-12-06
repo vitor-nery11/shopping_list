@@ -1,5 +1,4 @@
 import { useRef, useState, type DragEvent } from 'react';
-import { ApiKeyConfig } from '../components/ApiKeyConfig';
 import { ScanAnimation } from '../components/ScanAnimation';
 import { createBlankDraftItem, createDemoDraftItems } from '../constants/shopping';
 import {
@@ -75,8 +74,6 @@ export function UploadView({ onBackHome, onExtracted }: UploadViewProps) {
       </header>
 
       <hr className="page-divider" />
-
-      <ApiKeyConfig onKeyChanged={() => setErrorMessage(null)} />
 
       {!busyMessage ? (
         <label

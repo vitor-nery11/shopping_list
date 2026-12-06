@@ -2,7 +2,6 @@ import type { DraftItem } from '../types/shopping';
 import { uid } from '../utils/format';
 
 export const STORAGE_KEY = 'lista-compras-v2';
-export const API_KEY_STORAGE_KEY = 'lista-compras-gemini-api-key';
 
 export const FALLBACK_GEMINI_MODELS = [
   'gemini-4-hydrogen',

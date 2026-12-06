@@ -1,4 +1,4 @@
-import { API_KEY_STORAGE_KEY, STORAGE_KEY } from '../constants/shopping';
+import { STORAGE_KEY } from '../constants/shopping';
 import type { DraftItem, ShoppingDatabase, ShoppingItem } from '../types/shopping';
 import { uid } from '../utils/format';
 
@@ -89,33 +89,6 @@ export function clearDraftSession(): void {
   }
 }
 
-export function getSavedApiKey(): string {
-  try {
-    return localStorage.getItem(API_KEY_STORAGE_KEY)?.trim() || '';
-  } catch {
-    return '';
-  }
-}
-
-export function saveApiKey(key: string): void {
-  try {
-    const trimmed = key.trim();
-    if (trimmed) {
-      localStorage.setItem(API_KEY_STORAGE_KEY, trimmed);
-    } else {
-      localStorage.removeItem(API_KEY_STORAGE_KEY);
-    }
-  } catch {
-    // Ignora falhas de storage
-  }
-}
-
 export function resolveGeminiApiKey(): string {
-  const envKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
-  if (envKey) return envKey;
-  return getSavedApiKey();
-}
-
-export function isApiKeyFromEnv(): boolean {
-  return Boolean(import.meta.env.VITE_GEMINI_API_KEY?.trim());
+  return import.meta.env.VITE_GEMINI_API_KEY?.trim() || '';
 }

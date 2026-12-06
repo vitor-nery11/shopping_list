@@ -885,23 +885,7 @@ input[data-f='valor']:placeholder-shown::placeholder {
   margin-bottom: 4px;
 }
 
-/* Configuração discreta da chave da API do Gemini */
-.api-box {
-  margin-bottom: 14px;
-  padding: 12px 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-size: 0.86rem;
-}
-
-.api-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-
+/* Indicador de status de conexão */
 .api-status {
   display: inline-flex;
   align-items: center;
@@ -921,25 +905,6 @@ input[data-f='valor']:placeholder-shown::placeholder {
 .api-dot.ok {
   border-color: var(--accent);
   background: var(--accent);
-}
-
-.api-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.api-hint {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.api-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
 }
 
 /* Barra superior minimalista estilo Notion */

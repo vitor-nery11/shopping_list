@@ -76,7 +76,7 @@ export function getFriendlyErrorMessage(err: unknown): string {
 
   const messages: Record<string, string> = {
     no_api_key:
-      'Configure sua chave da API do Gemini acima (ou no arquivo .env) para analisar arquivos com IA. Você também pode testar com a lista de exemplo.',
+      'A chave da API do Gemini não está configurada no arquivo .env (VITE_GEMINI_API_KEY). Configure-a internamente ou teste com a lista de exemplo.',
     unsupported_format:
       'Formato não aceito. Envie um PDF, uma foto (JPG ou PNG) ou um arquivo .txt.',
     pdf_too_large:
@@ -90,7 +90,7 @@ export function getFriendlyErrorMessage(err: unknown): string {
     imgfail:
       'Não consegui abrir essa foto. Tente enviar em JPG ou PNG.',
     invalid_api_key:
-      'A chave da API do Gemini parece inválida ou sem permissão. Verifique sua chave e tente novamente.',
+      'A chave da API do Gemini parece inválida ou sem permissão. Verifique VITE_GEMINI_API_KEY no arquivo .env e tente novamente.',
     model_unavailable:
       'O modelo do Gemini configurado não está disponível para esta conta. Verifique VITE_GEMINI_MODEL no arquivo .env.',
     rate_limited:
