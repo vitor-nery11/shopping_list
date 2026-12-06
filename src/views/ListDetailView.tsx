@@ -32,11 +32,10 @@ export function ListDetailView({
   const addInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setOpenItemId(null);
     if (focusQuickAdd) {
       addInputRef.current?.focus();
     }
-  }, [list.id, focusQuickAdd]);
+  }, [focusQuickAdd]);
 
   const groupedCategories = useMemo(() => {
     const groups: Record<string, ShoppingItem[]> = {};

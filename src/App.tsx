@@ -47,18 +47,13 @@ export function App() {
   const [draftItems, setDraftItems] = useState<DraftItem[]>([]);
   const [draftSource, setDraftSource] = useState('');
 
+  const activeList = lists.find((list) => list.id === activeListId) ?? null;
+  const effectiveView: ViewName =
+    view === 'list' && !activeList && !syncLoading ? 'listas' : view;
+
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [view]);
-
-  const activeList = lists.find((list) => list.id === activeListId) ?? null;
-
-  // Se o usuário sair ou trocar de conta enquanto vê uma lista que não existe mais, volta para listas
-  useEffect(() => {
-    if (view === 'list' && !activeList && !syncLoading) {
-      setView('listas');
-    }
-  }, [view, activeList, syncLoading]);
+  }, [effectiveView]);
 
   const handleOpenList = (listId: string, focusAdd = false) => {
     setActiveListId(listId);
@@ -105,11 +100,11 @@ export function App() {
         onRetrySync={reloadFromCloud}
       />
 
-      <StepsIndicator currentView={view} />
+      <StepsIndicator currentView={effectiveView} />
 
-      {view === 'home' && <HomeView lists={lists} onNavigate={setView} />}
+      {effectiveView === 'home' && <HomeView lists={lists} onNavigate={setView} />}
 
-      {view === 'listas' && (
+      {effectiveView === 'listas' && (
         <ListsView
           lists={lists}
           onBackHome={() => setView('home')}
@@ -120,14 +115,14 @@ export function App() {
         />
       )}
 
-      {view === 'upload' && (
+      {effectiveView === 'upload' && (
         <UploadView
           onBackHome={() => setView('home')}
           onExtracted={handleExtracted}
         />
       )}
 
-      {view === 'review' && (
+      {effectiveView === 'review' && (
         <ReviewView
           draftItems={draftItems}
           sourceName={draftSource}
@@ -137,8 +132,9 @@ export function App() {
         />
       )}
 
-      {view === 'list' && activeList && (
+      {effectiveView === 'list' && activeList && (
         <ListDetailView
+          key={activeList.id}
           list={activeList}
           focusQuickAdd={focusQuickAdd}
           onBackLists={() => setView('listas')}

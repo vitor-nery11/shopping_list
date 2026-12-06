@@ -42,6 +42,7 @@ function saveUserCache(userId: string, lists: ShoppingList[]): void {
 export function useShoppingLists(userId: string | null) {
   const isOnline = useOnlineStatus();
 
+  const [prevUserId, setPrevUserId] = useState<string | null>(userId);
   const [lists, setLists] = useState<ShoppingList[]>(() =>
     userId ? loadUserCache(userId) : loadDatabase().listas
   );
@@ -51,9 +52,27 @@ export function useShoppingLists(userId: string | null) {
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(() =>
     userId ? loadQueue(userId).length : 0
   );
-  const [localPendingCount, setLocalPendingCount] = useState<number>(() =>
+  const [cloudLocalPendingCount, setCloudLocalPendingCount] = useState<number>(() =>
     loadDatabase().listas.length
   );
+
+  // Ajusta estado sincronamente quando o usuário autenticado muda (padrão oficial React 19)
+  if (prevUserId !== userId) {
+    setPrevUserId(userId);
+    setSyncError(null);
+    if (!userId) {
+      setLists(loadDatabase().listas);
+      setPendingSyncCount(0);
+      setLoading(false);
+    } else {
+      setLists(loadUserCache(userId));
+      setPendingSyncCount(loadQueue(userId).length);
+      setCloudLocalPendingCount(loadDatabase().listas.length);
+      setLoading(true);
+    }
+  }
+
+  const localPendingCount = userId ? cloudLocalPendingCount : lists.length;
 
   // Debounce por item para agrupar digitação rápida antes de enfileirar
   const itemPatchTimers = useRef<Map<string, number>>(new Map());
@@ -62,6 +81,7 @@ export function useShoppingLists(userId: string | null) {
   // Controle de retry com backoff exponencial
   const retryTimerRef = useRef<number | null>(null);
   const retryAttemptRef = useRef<number>(0);
+  const syncRunnerRef = useRef<() => Promise<boolean>>(async () => true);
 
   const clearRetryTimer = useCallback(() => {
     if (retryTimerRef.current !== null) {
@@ -144,7 +164,7 @@ export function useShoppingLists(userId: string | null) {
           clearRetryTimer();
           retryTimerRef.current = window.setTimeout(() => {
             retryTimerRef.current = null;
-            void syncPendingQueue();
+            void syncRunnerRef.current();
           }, delay);
         }
         return false;
@@ -159,6 +179,10 @@ export function useShoppingLists(userId: string | null) {
       setIsSyncing(false);
     }
   }, [userId, flushPendingDebounces, clearRetryTimer]);
+
+  useEffect(() => {
+    syncRunnerRef.current = syncPendingQueue;
+  }, [syncPendingQueue]);
 
   const reloadFromCloud = useCallback(async () => {
     if (!userId) return;
@@ -208,7 +232,7 @@ export function useShoppingLists(userId: string | null) {
         flushPendingDebounces(userId);
       } else if (document.visibilityState === 'visible' && navigator.onLine) {
         if (loadQueue(userId).length > 0) {
-          void syncPendingQueue();
+          void syncRunnerRef.current();
         }
       }
     };
@@ -222,41 +246,43 @@ export function useShoppingLists(userId: string | null) {
       flushPendingDebounces(userId);
       clearRetryTimer();
     };
-  }, [userId, flushPendingDebounces, syncPendingQueue, clearRetryTimer]);
+  }, [userId, flushPendingDebounces, clearRetryTimer]);
 
   // Sincroniza automaticamente assim que a conexão volta
   useEffect(() => {
     if (!userId || !isOnline) return;
     if (loadQueue(userId).length > 0) {
       retryAttemptRef.current = 0;
-      void syncPendingQueue();
+      const timerId = window.setTimeout(() => {
+        void syncRunnerRef.current();
+      }, 0);
+      return () => window.clearTimeout(timerId);
     }
-  }, [userId, isOnline, syncPendingQueue]);
+  }, [userId, isOnline]);
 
-  // Alterna fonte de dados quando userId muda (localStorage <-> Supabase)
+  // Carrega listas da nuvem ao autenticar um usuário
   useEffect(() => {
     clearRetryTimer();
     retryAttemptRef.current = 0;
-    setSyncError(null);
-    setLocalPendingCount(loadDatabase().listas.length);
+    if (!userId) return;
 
-    if (!userId) {
-      setPendingSyncCount(0);
-      setLists(loadDatabase().listas);
-      setLoading(false);
-      return;
-    }
+    let cancelled = false;
+    const timerId = window.setTimeout(() => {
+      if (!cancelled) {
+        void reloadFromCloud();
+      }
+    }, 0);
 
-    setPendingSyncCount(loadQueue(userId).length);
-    setLists(loadUserCache(userId));
-    void reloadFromCloud();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
   }, [userId, reloadFromCloud, clearRetryTimer]);
 
   // Persiste no localStorage (modo local) ou no cache local (modo nuvem)
   useEffect(() => {
     if (!userId) {
       saveDatabase({ listas: lists });
-      setLocalPendingCount(lists.length);
     } else {
       saveUserCache(userId, lists);
     }
@@ -288,7 +314,7 @@ export function useShoppingLists(userId: string | null) {
     }));
 
     saveDatabase({ listas: [] });
-    setLocalPendingCount(0);
+    setCloudLocalPendingCount(0);
     setLists((prev) => [...normalized, ...prev]);
 
     const next = enqueueMutation(userId, { type: 'create_lists', lists: normalized });

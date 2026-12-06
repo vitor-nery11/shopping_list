@@ -1,10 +1,11 @@
 import { GoogleGenAI, Type, type Schema } from '@google/genai';
+import { z } from 'zod';
 import {
   DEFAULT_GEMINI_MODEL,
   EXTRACTION_PROMPT,
   FALLBACK_GEMINI_MODELS,
 } from '../constants/shopping';
-import type { DraftItem, RawAIResponse } from '../types/shopping';
+import type { DraftItem } from '../types/shopping';
 import {
   blobToBase64,
   detectFileKind,
@@ -162,7 +163,48 @@ function getCandidateModels(): string[] {
   return ordered;
 }
 
-function parseAIResponse(rawText: string, truncated: boolean): DraftItem[] {
+const rawAIItemSchema = z.object({
+  nome: z.unknown().optional(),
+  marca: z.unknown().optional(),
+  quantidade: z.unknown().optional(),
+  unidade: z.unknown().optional(),
+  valor: z.unknown().optional(),
+  valor_max: z.unknown().optional(),
+  observacao: z.unknown().optional(),
+  categoria: z.unknown().optional(),
+});
+
+const rawAIBlockSchema = z.object({
+  titulo: z.unknown().optional(),
+  itens: z.array(rawAIItemSchema).optional(),
+});
+
+const rawAIResponseSchema = z
+  .object({
+    blocos: z.array(rawAIBlockSchema).optional(),
+    itens: z.array(rawAIItemSchema).optional(),
+  })
+  .refine((val) => Array.isArray(val.blocos) || Array.isArray(val.itens), {
+    message: 'Resposta deve conter blocos ou itens',
+  });
+
+export function dedupeDraftItems(
+  existingItems: DraftItem[],
+  incomingItems: DraftItem[],
+  overlapWindow = 5
+): DraftItem[] {
+  const tail = existingItems.slice(-overlapWindow);
+  return incomingItems.filter(
+    (candidate) =>
+      !tail.some(
+        (existing) =>
+          (existing.bloco || '') === (candidate.bloco || '') &&
+          existing.nome.toLowerCase() === candidate.nome.toLowerCase()
+      )
+  );
+}
+
+export function parseAIResponse(rawText: string, truncated: boolean): DraftItem[] {
   const cleaned = String(rawText || '').replace(/```(?:json)?/gi, '');
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
@@ -171,22 +213,22 @@ function parseAIResponse(rawText: string, truncated: boolean): DraftItem[] {
     throw new ExtractionError(truncated ? 'trunc' : 'parse');
   }
 
-  let parsed: RawAIResponse;
+  let rawJson: unknown;
   try {
-    parsed = JSON.parse(cleaned.slice(start, end + 1)) as RawAIResponse;
+    rawJson = JSON.parse(cleaned.slice(start, end + 1));
   } catch {
     throw new ExtractionError(truncated ? 'trunc' : 'parse');
   }
 
+  const validated = rawAIResponseSchema.safeParse(rawJson);
+  if (!validated.success) {
+    throw new ExtractionError(truncated ? 'trunc' : 'parse');
+  }
+
+  const parsed = validated.data;
   const blocks = Array.isArray(parsed.blocos)
     ? parsed.blocos
-    : Array.isArray(parsed.itens)
-      ? [{ titulo: null, itens: parsed.itens }]
-      : null;
-
-  if (!blocks) {
-    throw new ExtractionError('parse');
-  }
+    : [{ titulo: null, itens: parsed.itens ?? [] }];
 
   return blocks
     .flatMap((block) => {
@@ -340,16 +382,7 @@ export async function analyzeShoppingFile(
     const parsed = parseAIResponse(result.text, result.truncated);
 
     // Deduplica itens repetidos na faixa de sobreposição (comparando com os últimos 5 itens)
-    const deduped = parsed.filter(
-      (candidate) =>
-        !collected
-          .slice(-5)
-          .some(
-            (existing) =>
-              (existing.bloco || '') === (candidate.bloco || '') &&
-              existing.nome.toLowerCase() === candidate.nome.toLowerCase()
-          )
-    );
+    const deduped = dedupeDraftItems(collected, parsed);
 
     if (deduped.length > 0) {
       prevBlock = deduped[deduped.length - 1].bloco || prevBlock;
