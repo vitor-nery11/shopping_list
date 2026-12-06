@@ -1,4 +1,17 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function signUpInBrowser(page: Page, name: string, email: string, password: string) {
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByRole('link', { name: 'Criar conta' }).first().click();
+  await expect(page).toHaveURL(/\/cadastro$/);
+
+  await page.getByLabel('Nome').fill(name);
+  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('Senha', { exact: true }).fill(password);
+  await page.getByLabel('Confirmar senha').fill(password);
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await expect(page).toHaveURL(/\/$/);
+}
 
 test.describe('Lista de Compras — E2E em navegador real', () => {
   test.beforeEach(async ({ page }) => {
@@ -10,11 +23,15 @@ test.describe('Lista de Compras — E2E em navegador real', () => {
     await page.reload();
   });
 
-  test('fluxo completo: demo -> revisão -> checklist -> edição de preço -> alerta de máximo -> renomear e apagar', async ({
+  test('fluxo completo: cadastro -> demo -> revisão -> checklist -> edição de preço -> alerta de máximo -> renomear e apagar', async ({
     page,
   }) => {
-    // 1. Tela inicial estilo Notion P&B
+    // 0. Redireciona para /login e realiza cadastro
+    await signUpInBrowser(page, 'Lara Cristina', 'lara@exemplo.com', '123456');
+
+    // 1. Tela inicial estilo Notion P&B personalizada para a usuária
     await expect(page.getByRole('heading', { name: 'Lista de compras' })).toBeVisible();
+    await expect(page.getByText('Ambiente de Lara')).toBeVisible();
     await expect(page.getByText('Nenhuma lista criada ainda')).toBeVisible();
 
     // 2. Navega para envio e carrega lista de exemplo
@@ -68,6 +85,8 @@ test.describe('Lista de Compras — E2E em navegador real', () => {
   test('botão Voltar do navegador e reload mantendo a lista aberta em /listas/:id', async ({
     page,
   }) => {
+    await signUpInBrowser(page, 'Vitor Nery', 'vitor@exemplo.com', '123456');
+
     await page.getByRole('button', { name: /Minhas listas/i }).click();
     await expect(page).toHaveURL(/\/listas$/);
 
@@ -97,6 +116,8 @@ test.describe('Lista de Compras — E2E em navegador real', () => {
     page,
     context,
   }) => {
+    await signUpInBrowser(page, 'Maria Souza', 'maria@exemplo.com', '123456');
+
     // Cria uma lista manualmente
     await page.getByRole('button', { name: /Minhas listas/i }).click();
     await page.getByRole('button', { name: '+ Criar lista' }).click();
@@ -132,6 +153,9 @@ test.describe('Lista de Compras — E2E em navegador real', () => {
       expect(overflow).toBeLessThanOrEqual(1);
     };
 
+    // Tela de login e cadastro
+    await checkNoHorizontalOverflow();
+    await signUpInBrowser(page, 'João Lima', 'joao@exemplo.com', '123456');
     await checkNoHorizontalOverflow();
 
     await page.getByRole('button', { name: /Enviar PDF, foto ou \.txt/i }).click();

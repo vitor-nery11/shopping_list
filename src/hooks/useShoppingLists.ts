@@ -39,40 +39,45 @@ function saveUserCache(userId: string, lists: ShoppingList[]): void {
   }
 }
 
-export function useShoppingLists(userId: string | null) {
+export function useShoppingLists(
+  userId: string | null,
+  cloudSyncEnabled = true
+) {
   const isOnline = useOnlineStatus();
+  const useCloud = Boolean(userId && cloudSyncEnabled);
 
-  const [prevUserId, setPrevUserId] = useState<string | null>(userId);
+  const [prevScope, setPrevScope] = useState<string>(() => `${userId ?? ''}:${cloudSyncEnabled}`);
   const [lists, setLists] = useState<ShoppingList[]>(() =>
-    userId ? loadUserCache(userId) : loadDatabase().listas
+    userId ? loadUserCache(userId) : []
   );
-  const [loading, setLoading] = useState<boolean>(Boolean(userId));
+  const [loading, setLoading] = useState<boolean>(useCloud);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(() =>
-    userId ? loadQueue(userId).length : 0
+    useCloud && userId ? loadQueue(userId).length : 0
   );
   const [cloudLocalPendingCount, setCloudLocalPendingCount] = useState<number>(() =>
     loadDatabase().listas.length
   );
 
   // Ajusta estado sincronamente quando o usuário autenticado muda (padrão oficial React 19)
-  if (prevUserId !== userId) {
-    setPrevUserId(userId);
+  const currentScope = `${userId ?? ''}:${cloudSyncEnabled}`;
+  if (prevScope !== currentScope) {
+    setPrevScope(currentScope);
     setSyncError(null);
     if (!userId) {
-      setLists(loadDatabase().listas);
+      setLists([]);
       setPendingSyncCount(0);
       setLoading(false);
     } else {
       setLists(loadUserCache(userId));
-      setPendingSyncCount(loadQueue(userId).length);
+      setPendingSyncCount(cloudSyncEnabled ? loadQueue(userId).length : 0);
       setCloudLocalPendingCount(loadDatabase().listas.length);
-      setLoading(true);
+      setLoading(cloudSyncEnabled);
     }
   }
 
-  const localPendingCount = userId ? cloudLocalPendingCount : lists.length;
+  const localPendingCount = userId ? cloudLocalPendingCount : 0;
 
   // Debounce por item para agrupar digitação rápida antes de enfileirar
   const itemPatchTimers = useRef<Map<string, number>>(new Map());
@@ -115,7 +120,7 @@ export function useShoppingLists(userId: string | null) {
   }, []);
 
   const syncPendingQueue = useCallback(async (): Promise<boolean> => {
-    if (!userId) return true;
+    if (!userId || !cloudSyncEnabled) return true;
 
     flushPendingDebounces(userId);
     const currentQueue = loadQueue(userId);
@@ -178,14 +183,14 @@ export function useShoppingLists(userId: string | null) {
     } finally {
       setIsSyncing(false);
     }
-  }, [userId, flushPendingDebounces, clearRetryTimer]);
+  }, [userId, cloudSyncEnabled, flushPendingDebounces, clearRetryTimer]);
 
   useEffect(() => {
     syncRunnerRef.current = syncPendingQueue;
   }, [syncPendingQueue]);
 
   const reloadFromCloud = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || !cloudSyncEnabled) return;
 
     setLoading(true);
     setSyncError(null);
@@ -217,11 +222,11 @@ export function useShoppingLists(userId: string | null) {
     } finally {
       setLoading(false);
     }
-  }, [userId, syncPendingQueue]);
+  }, [userId, cloudSyncEnabled, syncPendingQueue]);
 
   // Garante flush dos debounces antes de sair da página ou ao trocar de usuário
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !cloudSyncEnabled) return;
 
     const handleBeforeUnload = () => {
       flushPendingDebounces(userId);
@@ -246,11 +251,11 @@ export function useShoppingLists(userId: string | null) {
       flushPendingDebounces(userId);
       clearRetryTimer();
     };
-  }, [userId, flushPendingDebounces, clearRetryTimer]);
+  }, [userId, cloudSyncEnabled, flushPendingDebounces, clearRetryTimer]);
 
   // Sincroniza automaticamente assim que a conexão volta
   useEffect(() => {
-    if (!userId || !isOnline) return;
+    if (!userId || !cloudSyncEnabled || !isOnline) return;
     if (loadQueue(userId).length > 0) {
       retryAttemptRef.current = 0;
       const timerId = window.setTimeout(() => {
@@ -258,13 +263,13 @@ export function useShoppingLists(userId: string | null) {
       }, 0);
       return () => window.clearTimeout(timerId);
     }
-  }, [userId, isOnline]);
+  }, [userId, cloudSyncEnabled, isOnline]);
 
   // Carrega listas da nuvem ao autenticar um usuário
   useEffect(() => {
     clearRetryTimer();
     retryAttemptRef.current = 0;
-    if (!userId) return;
+    if (!userId || !cloudSyncEnabled) return;
 
     let cancelled = false;
     const timerId = window.setTimeout(() => {
@@ -277,25 +282,22 @@ export function useShoppingLists(userId: string | null) {
       cancelled = true;
       window.clearTimeout(timerId);
     };
-  }, [userId, reloadFromCloud, clearRetryTimer]);
+  }, [userId, cloudSyncEnabled, reloadFromCloud, clearRetryTimer]);
 
-  // Persiste no localStorage (modo local) ou no cache local (modo nuvem)
+  // Persiste no cache isolado do usuário logado
   useEffect(() => {
-    if (!userId) {
-      saveDatabase({ listas: lists });
-    } else {
-      saveUserCache(userId, lists);
-    }
+    if (!userId) return;
+    saveUserCache(userId, lists);
   }, [lists, userId]);
 
   const queueCloudMutation = useCallback(
     (payload: QueueMutationPayload) => {
-      if (!userId) return;
+      if (!userId || !cloudSyncEnabled) return;
       const next = enqueueMutation(userId, payload);
       setPendingSyncCount(next.length);
       void syncPendingQueue();
     },
-    [userId, syncPendingQueue]
+    [userId, cloudSyncEnabled, syncPendingQueue]
   );
 
   const migrateLocalToCloud = useCallback(async (): Promise<number> => {
@@ -317,12 +319,14 @@ export function useShoppingLists(userId: string | null) {
     setCloudLocalPendingCount(0);
     setLists((prev) => [...normalized, ...prev]);
 
-    const next = enqueueMutation(userId, { type: 'create_lists', lists: normalized });
-    setPendingSyncCount(next.length);
-    await syncPendingQueue();
+    if (cloudSyncEnabled) {
+      const next = enqueueMutation(userId, { type: 'create_lists', lists: normalized });
+      setPendingSyncCount(next.length);
+      await syncPendingQueue();
+    }
 
     return normalized.length;
-  }, [userId, syncPendingQueue]);
+  }, [userId, cloudSyncEnabled, syncPendingQueue]);
 
   const createEmptyList = useCallback(
     (rawName: string): ShoppingList => {
@@ -461,7 +465,7 @@ export function useShoppingLists(userId: string | null) {
         })
       );
 
-      if (userId) {
+      if (userId && cloudSyncEnabled) {
         const previous = itemPendingPatches.current.get(itemId);
         itemPendingPatches.current.set(itemId, {
           listId,
@@ -488,7 +492,7 @@ export function useShoppingLists(userId: string | null) {
         itemPatchTimers.current.set(itemId, timerId);
       }
     },
-    [userId, queueCloudMutation]
+    [userId, cloudSyncEnabled, queueCloudMutation]
   );
 
   const toggleItemChecked = useCallback(
@@ -509,7 +513,7 @@ export function useShoppingLists(userId: string | null) {
         })
       );
 
-      if (userId && nextChecked !== null) {
+      if (userId && cloudSyncEnabled && nextChecked !== null) {
         queueCloudMutation({
           type: 'update_item',
           listId,
@@ -518,7 +522,7 @@ export function useShoppingLists(userId: string | null) {
         });
       }
     },
-    [userId, queueCloudMutation]
+    [userId, cloudSyncEnabled, queueCloudMutation]
   );
 
   const deleteItem = useCallback(

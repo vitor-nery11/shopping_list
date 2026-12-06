@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import {
+  getLocalSessionUser,
+  localSignIn,
+  localSignOut,
+  localSignUp,
+} from '../services/localAuth';
+import { fetchUserProfile, upsertUserProfile } from '../services/profileRepository';
+import type { UserProfile } from '../types/shopping';
 
 export interface AuthResult {
   error: string | null;
@@ -27,8 +35,31 @@ function translateAuthError(message: string): string {
   return message;
 }
 
+function supabaseUserToProfile(user: User): UserProfile {
+  const email = user.email || '';
+  const metadata = (user.user_metadata || {}) as {
+    full_name?: unknown;
+    avatar_url?: unknown;
+  };
+  const metaName =
+    typeof metadata.full_name === 'string' ? metadata.full_name.trim() : '';
+  const metaAvatar =
+    typeof metadata.avatar_url === 'string' && metadata.avatar_url.trim()
+      ? metadata.avatar_url.trim()
+      : null;
+
+  return {
+    id: user.id,
+    fullName: metaName || (email ? email.split('@')[0] : 'Usuário'),
+    email,
+    avatarUrl: metaAvatar,
+  };
+}
+
 export function useAuth() {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(() =>
+    isSupabaseConfigured ? null : getLocalSessionUser()
+  );
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
 
   useEffect(() => {
@@ -36,12 +67,36 @@ export function useAuth() {
 
     let active = true;
 
+    const hydrateSessionUser = (authUser: User | null) => {
+      if (!active) return;
+
+      if (!authUser) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+
+      const fallbackProfile = supabaseUserToProfile(authUser);
+      setUser(fallbackProfile);
+      setLoading(false);
+
+      void fetchUserProfile(authUser.id).then((dbProfile) => {
+        if (!active) return;
+        if (dbProfile) {
+          setUser(dbProfile);
+        } else {
+          // Garante o registro de perfil caso a conta exista sem linha em public.profiles
+          void upsertUserProfile(fallbackProfile).then((created) => {
+            if (active && created) setUser(created);
+          });
+        }
+      });
+    };
+
     supabase.auth
       .getSession()
       .then(({ data }) => {
-        if (!active) return;
-        setUser(data.session?.user ?? null);
-        setLoading(false);
+        hydrateSessionUser(data.session?.user ?? null);
       })
       .catch(() => {
         if (!active) return;
@@ -49,9 +104,7 @@ export function useAuth() {
       });
 
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      setUser(session?.user ?? null);
-      setLoading(false);
+      hydrateSessionUser(session?.user ?? null);
     });
 
     return () => {
@@ -61,7 +114,14 @@ export function useAuth() {
   }, []);
 
   const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
-    if (!supabase) return { error: 'Supabase não configurado.' };
+    if (!supabase) {
+      const result = await localSignIn(email, password);
+      if (result.user) {
+        setUser(result.user);
+      }
+      return { error: result.error };
+    }
+
     const { error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -69,21 +129,45 @@ export function useAuth() {
     return { error: error ? translateAuthError(error.message) : null };
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string): Promise<AuthResult> => {
-    if (!supabase) return { error: 'Supabase não configurado.' };
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-    });
-    if (error) {
-      return { error: translateAuthError(error.message) };
-    }
-    const needsConfirmation = Boolean(data.user && !data.session);
-    return { error: null, needsEmailConfirmation: needsConfirmation };
-  }, []);
+  const signUp = useCallback(
+    async (fullName: string, email: string, password: string): Promise<AuthResult> => {
+      const trimmedName = fullName.trim();
+      if (!trimmedName) {
+        return { error: 'Informe seu nome para criar a conta.' };
+      }
+
+      if (!supabase) {
+        const result = await localSignUp(trimmedName, email, password);
+        if (result.user) {
+          setUser(result.user);
+        }
+        return { error: result.error };
+      }
+
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            full_name: trimmedName,
+          },
+        },
+      });
+      if (error) {
+        return { error: translateAuthError(error.message) };
+      }
+      const needsConfirmation = Boolean(data.user && !data.session);
+      return { error: null, needsEmailConfirmation: needsConfirmation };
+    },
+    []
+  );
 
   const signOut = useCallback(async () => {
-    if (!supabase) return;
+    if (!supabase) {
+      localSignOut();
+      setUser(null);
+      return;
+    }
     await supabase.auth.signOut();
   }, []);
 

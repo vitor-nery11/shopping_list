@@ -3,12 +3,14 @@ import { monthKey } from '../utils/format';
 
 interface HomeViewProps {
   lists: ShoppingList[];
+  userName?: string;
   onNavigate: (view: ViewName) => void;
 }
 
-export function HomeView({ lists, onNavigate }: HomeViewProps) {
+export function HomeView({ lists, userName, onNavigate }: HomeViewProps) {
   const totalLists = lists.length;
   const totalMonths = new Set(lists.map((list) => monthKey(list.criada))).size;
+  const firstName = userName?.trim().split(/\s+/)[0] || '';
 
   const summaryText = totalLists
     ? `${totalLists} ${totalLists === 1 ? 'lista' : 'listas'} em ${totalMonths} ${
@@ -19,7 +21,9 @@ export function HomeView({ lists, onNavigate }: HomeViewProps) {
   return (
     <section className="home">
       <header className="home-header">
-        <span className="home-eyebrow">Compras mensais</span>
+        <span className="home-eyebrow">
+          {firstName ? `Ambiente de ${firstName}` : 'Compras mensais'}
+        </span>
         <h1>Lista de compras</h1>
         <p className="home-subtitle">
           Envie uma lista para a IA organizar ou abra uma que você já fez.

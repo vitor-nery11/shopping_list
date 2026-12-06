@@ -17,6 +17,7 @@ import {
   saveDraftSession,
 } from './services/storage';
 import type { DraftItem, ShoppingItem, ShoppingList, ViewName } from './types/shopping';
+import { AuthView } from './views/AuthView';
 import { HomeView } from './views/HomeView';
 import { ListDetailView } from './views/ListDetailView';
 import { ListsView } from './views/ListsView';
@@ -24,6 +25,7 @@ import { ReviewView } from './views/ReviewView';
 import { UploadView } from './views/UploadView';
 
 function pathnameToView(pathname: string): ViewName {
+  if (pathname === '/login' || pathname === '/cadastro') return 'auth';
   if (pathname === '/enviar') return 'upload';
   if (pathname === '/revisar') return 'review';
   if (pathname === '/listas') return 'listas';
@@ -138,7 +140,7 @@ export function App() {
     toggleItemChecked,
     deleteItem,
     uncheckAllItems,
-  } = useShoppingLists(user?.id ?? null);
+  } = useShoppingLists(user?.id ?? null, isSupabaseConfigured);
 
   const [draftSession, setDraftSession] = useState(() => loadDraftSession());
   const currentView = pathnameToView(location.pathname);
@@ -150,6 +152,13 @@ export function App() {
   useEffect(() => {
     saveDraftSession(draftSession);
   }, [draftSession]);
+
+  const handleSignOut = async () => {
+    clearDraftSession();
+    setDraftSession({ items: [], sourceName: '' });
+    await signOut();
+    navigate('/login', { replace: true });
+  };
 
   const handleNavigateView = (view: ViewName) => {
     switch (view) {
@@ -210,11 +219,42 @@ export function App() {
     });
   };
 
+  if (authLoading) {
+    return (
+      <main>
+        <section className="auth-page" aria-busy="true" aria-label="Verificando sessão">
+          <div className="auth-card">
+            <div className="skeleton skeleton-title" />
+            <div className="skeleton skeleton-row" />
+            <div className="skeleton skeleton-row" />
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (!user) {
+    return (
+      <main>
+        <Routes>
+          <Route
+            path="/login"
+            element={<AuthView mode="signin" onSignIn={signIn} onSignUp={signUp} />}
+          />
+          <Route
+            path="/cadastro"
+            element={<AuthView mode="signup" onSignIn={signIn} onSignUp={signUp} />}
+          />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </main>
+    );
+  }
+
   return (
     <main>
       <AuthBar
         user={user}
-        authLoading={authLoading}
         isSupabaseConfigured={isSupabaseConfigured}
         isOnline={isOnline}
         syncLoading={syncLoading}
@@ -222,9 +262,7 @@ export function App() {
         pendingSyncCount={pendingSyncCount}
         syncError={syncError}
         localPendingCount={localPendingCount}
-        onSignIn={signIn}
-        onSignUp={signUp}
-        onSignOut={signOut}
+        onSignOut={handleSignOut}
         onMigrateLocal={migrateLocalToCloud}
         onRetrySync={reloadFromCloud}
       />
@@ -234,7 +272,13 @@ export function App() {
       <Routes>
         <Route
           path="/"
-          element={<HomeView lists={lists} onNavigate={handleNavigateView} />}
+          element={
+            <HomeView
+              lists={lists}
+              userName={user.fullName}
+              onNavigate={handleNavigateView}
+            />
+          }
         />
         <Route
           path="/listas"
@@ -294,6 +338,8 @@ export function App() {
             )
           }
         />
+        <Route path="/login" element={<Navigate to="/" replace />} />
+        <Route path="/cadastro" element={<Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </main>

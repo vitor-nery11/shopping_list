@@ -1,10 +1,8 @@
-import { useState, type FormEvent } from 'react';
-import type { User } from '@supabase/supabase-js';
-import type { AuthResult } from '../hooks/useAuth';
+import { useState } from 'react';
+import type { UserProfile } from '../types/shopping';
 
 interface AuthBarProps {
-  user: User | null;
-  authLoading: boolean;
+  user: UserProfile;
   isSupabaseConfigured: boolean;
   isOnline: boolean;
   syncLoading: boolean;
@@ -12,16 +10,22 @@ interface AuthBarProps {
   pendingSyncCount: number;
   syncError: string | null;
   localPendingCount: number;
-  onSignIn: (email: string, password: string) => Promise<AuthResult>;
-  onSignUp: (email: string, password: string) => Promise<AuthResult>;
   onSignOut: () => Promise<void>;
   onMigrateLocal: () => Promise<number>;
   onRetrySync: () => Promise<void>;
 }
 
+function getInitials(name: string, email: string): string {
+  const source = (name || email || '?').trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
 export function AuthBar({
   user,
-  authLoading,
   isSupabaseConfigured,
   isOnline,
   syncLoading,
@@ -29,64 +33,12 @@ export function AuthBar({
   pendingSyncCount,
   syncError,
   localPendingCount,
-  onSignIn,
-  onSignUp,
   onSignOut,
   onMigrateLocal,
   onRetrySync,
 }: AuthBarProps) {
-  const [formOpen, setFormOpen] = useState(false);
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [migrating, setMigrating] = useState(false);
-
-  if (!isSupabaseConfigured) {
-    return (
-      <div className="auth-bar">
-        <div className="auth-head">
-          <span className="api-status">
-            <span className="api-dot" aria-hidden="true" />
-            {isOnline
-              ? 'Modo local (configure o Supabase no .env para sincronizar)'
-              : 'Offline · salvando neste aparelho'}
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !password) return;
-
-    setSubmitting(true);
-    setFeedback(null);
-
-    try {
-      const result =
-        mode === 'signin'
-          ? await onSignIn(email, password)
-          : await onSignUp(email, password);
-
-      if (result.error) {
-        setFeedback(result.error);
-      } else if (result.needsEmailConfirmation) {
-        setFeedback(
-          'Conta criada! Verifique seu e-mail para confirmar o cadastro e depois entre.'
-        );
-        setMode('signin');
-      } else {
-        setEmail('');
-        setPassword('');
-        setFormOpen(false);
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const handleMigrate = async () => {
     setMigrating(true);
@@ -106,7 +58,7 @@ export function AuthBar({
     }
   };
 
-  const renderUserStatusLabel = () => {
+  const renderStatusText = () => {
     if (!isOnline) {
       return pendingSyncCount > 0
         ? `Offline · ${pendingSyncCount} ${
@@ -114,124 +66,71 @@ export function AuthBar({
           }`
         : 'Offline · salvo localmente';
     }
-    if (isSyncing || syncLoading) {
+    if (isSupabaseConfigured && (isSyncing || syncLoading)) {
       return pendingSyncCount > 0
         ? `Sincronizando (${pendingSyncCount})…`
         : 'Sincronizando…';
     }
-    if (pendingSyncCount > 0) {
+    if (isSupabaseConfigured && pendingSyncCount > 0) {
       return `${pendingSyncCount} ${
         pendingSyncCount === 1 ? 'alteração aguardando envio' : 'alterações aguardando envio'
       }`;
     }
-    return user?.email || 'Conectado ao Supabase';
+    return null;
   };
+
+  const statusText = renderStatusText();
+  const displayName = user.fullName || user.email;
 
   return (
     <div className="auth-bar">
       <div className="auth-head">
-        {authLoading ? (
-          <span className="api-status">Verificando sessão…</span>
-        ) : user ? (
-          <>
-            <span className="api-status auth-email">
-              <span
-                className={`api-dot ${isOnline && pendingSyncCount === 0 ? 'ok' : ''}`}
-                aria-hidden="true"
-              />
-              <span>{renderUserStatusLabel()}</span>
-            </span>
-            <div className="auth-head-actions">
-              {isOnline && pendingSyncCount > 0 && !isSyncing && (
-                <button
-                  type="button"
-                  className="btn ghost"
-                  onClick={() => void onRetrySync()}
-                >
-                  Sincronizar
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => void onSignOut()}
-              >
-                Sair
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <span className="api-status">
-              <span className="api-dot" aria-hidden="true" />
-              {isOnline
-                ? 'Modo local (entre para sincronizar)'
-                : 'Offline · modo local'}
-            </span>
-            {isOnline && (
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => {
-                  setFeedback(null);
-                  setFormOpen((prev) => !prev);
-                }}
-              >
-                {formOpen ? 'Fechar' : 'Entrar'}
-              </button>
+        <div className="auth-user-pill">
+          <span className="auth-avatar" aria-hidden="true">
+            {getInitials(user.fullName, user.email)}
+          </span>
+          <div className="auth-user-meta">
+            <span className="auth-user-name">{displayName}</span>
+            {statusText ? (
+              <span className="api-status auth-substatus">
+                <span
+                  className={`api-dot ${isOnline && pendingSyncCount === 0 ? 'ok' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{statusText}</span>
+              </span>
+            ) : (
+              <span className="auth-user-email">{user.email}</span>
             )}
-          </>
-        )}
-      </div>
+          </div>
+        </div>
 
-      {!user && formOpen && (
-        <form className="auth-form" onSubmit={handleSubmit}>
-          <input
-            type="email"
-            required
-            placeholder="Seu e-mail"
-            aria-label="E-mail"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <input
-            type="password"
-            required
-            minLength={6}
-            placeholder="Sua senha (mín. 6 caracteres)"
-            aria-label="Senha"
-            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <div className="auth-actions">
-            <button type="submit" className="btn" disabled={submitting}>
-              {submitting
-                ? 'Aguarde…'
-                : mode === 'signin'
-                  ? 'Entrar'
-                  : 'Criar conta'}
-            </button>
+        <div className="auth-head-actions">
+          {isSupabaseConfigured && isOnline && pendingSyncCount > 0 && !isSyncing && (
             <button
               type="button"
               className="btn ghost"
-              onClick={() => {
-                setFeedback(null);
-                setMode((prev) => (prev === 'signin' ? 'signup' : 'signin'));
-              }}
+              onClick={() => void onRetrySync()}
             >
-              {mode === 'signin' ? 'Criar nova conta' : 'Já tenho conta'}
+              Sincronizar
             </button>
-          </div>
-        </form>
-      )}
+          )}
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => void onSignOut()}
+          >
+            Sair
+          </button>
+        </div>
+      </div>
 
-      {user && localPendingCount > 0 && (
+      {localPendingCount > 0 && (
         <div className="auth-migrate">
           <span>
             Você tem {localPendingCount}{' '}
-            {localPendingCount === 1 ? 'lista salva' : 'listas salvas'} só neste aparelho.
+            {localPendingCount === 1 ? 'lista antiga salva' : 'listas antigas salvas'} neste
+            aparelho.
           </span>
           <button
             type="button"
@@ -239,7 +138,7 @@ export function AuthBar({
             disabled={migrating}
             onClick={() => void handleMigrate()}
           >
-            {migrating ? 'Importando…' : 'Enviar para nuvem'}
+            {migrating ? 'Importando…' : 'Importar para minha conta'}
           </button>
         </div>
       )}

@@ -6,7 +6,19 @@
 create extension if not exists "pgcrypto";
 
 -- ----------------------------------------------------------------------------
--- 1. Tabela de listas de compras
+-- 1. Tabela de perfis de usuários (sincronizada automaticamente com auth.users)
+-- ----------------------------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  full_name text not null default '',
+  email text not null,
+  avatar_url text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- ----------------------------------------------------------------------------
+-- 2. Tabela de listas de compras (isolada por usuário)
 -- ----------------------------------------------------------------------------
 create table if not exists public.shopping_lists (
   id uuid primary key default gen_random_uuid(),
@@ -19,7 +31,7 @@ create table if not exists public.shopping_lists (
 );
 
 -- ----------------------------------------------------------------------------
--- 2. Tabela de itens de cada lista
+-- 3. Tabela de itens de cada lista
 -- ----------------------------------------------------------------------------
 create table if not exists public.shopping_items (
   id uuid primary key default gen_random_uuid(),
@@ -39,8 +51,11 @@ create table if not exists public.shopping_items (
 );
 
 -- ----------------------------------------------------------------------------
--- 3. Índices para consultas mensais e histórico futuro de preços
+-- 4. Índices para perfis, consultas mensais e histórico de preços
 -- ----------------------------------------------------------------------------
+create index if not exists idx_profiles_email
+  on public.profiles (lower(email));
+
 create index if not exists idx_shopping_lists_user_criada
   on public.shopping_lists (user_id, criada desc);
 
@@ -51,17 +66,24 @@ create index if not exists idx_shopping_items_user_nome
   on public.shopping_items (user_id, lower(nome));
 
 -- ----------------------------------------------------------------------------
--- 4. Trigger automático para updated_at
+-- 5. Triggers automáticos (updated_at e criação automática de perfil no signup)
 -- ----------------------------------------------------------------------------
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at = now();
   return new;
 end;
 $$;
+
+drop trigger if exists trg_profiles_updated_at on public.profiles;
+create trigger trg_profiles_updated_at
+  before update on public.profiles
+  for each row
+  execute function public.set_updated_at();
 
 drop trigger if exists trg_shopping_lists_updated_at on public.shopping_lists;
 create trigger trg_shopping_lists_updated_at
@@ -75,43 +97,154 @@ create trigger trg_shopping_items_updated_at
   for each row
   execute function public.set_updated_at();
 
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  derived_name text;
+begin
+  derived_name := coalesce(
+    nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
+    split_part(coalesce(new.email, ''), '@', 1)
+  );
+
+  insert into public.profiles (id, full_name, email, avatar_url)
+  values (
+    new.id,
+    derived_name,
+    coalesce(new.email, ''),
+    nullif(trim(coalesce(new.raw_user_meta_data ->> 'avatar_url', '')), '')
+  )
+  on conflict (id) do update
+  set
+    email = excluded.email,
+    full_name = case
+      when excluded.full_name <> '' then excluded.full_name
+      else public.profiles.full_name
+    end,
+    avatar_url = coalesce(excluded.avatar_url, public.profiles.avatar_url);
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row
+  execute function public.handle_new_user();
+
+create or replace function public.handle_user_email_updated()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.email is distinct from old.email then
+    update public.profiles
+    set email = coalesce(new.email, '')
+    where id = new.id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_email_updated on auth.users;
+create trigger on_auth_user_email_updated
+  after update of email on auth.users
+  for each row
+  execute function public.handle_user_email_updated();
+
+-- Garante que usuários já existentes em auth.users também tenham perfil
+insert into public.profiles (id, full_name, email, avatar_url)
+select
+  u.id,
+  coalesce(
+    nullif(trim(u.raw_user_meta_data ->> 'full_name'), ''),
+    split_part(coalesce(u.email, ''), '@', 1)
+  ),
+  coalesce(u.email, ''),
+  nullif(trim(coalesce(u.raw_user_meta_data ->> 'avatar_url', '')), '')
+from auth.users u
+on conflict (id) do nothing;
+
 -- ----------------------------------------------------------------------------
--- 5. Row Level Security (RLS) - cada usuário acessa apenas seus próprios dados
+-- 6. Row Level Security (RLS) - cada usuário acessa apenas seus próprios dados
 -- ----------------------------------------------------------------------------
+alter table public.profiles enable row level security;
 alter table public.shopping_lists enable row level security;
 alter table public.shopping_items enable row level security;
+
+-- Bloqueia explicitamente acesso anônimo às tabelas da aplicação
+revoke all on public.profiles, public.shopping_lists, public.shopping_items from anon;
+
+-- Políticas para profiles
+drop policy if exists "profiles_select_own" on public.profiles;
+create policy "profiles_select_own"
+  on public.profiles for select
+  to authenticated
+  using (auth.uid() = id);
+
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own"
+  on public.profiles for insert
+  to authenticated
+  with check (auth.uid() = id);
+
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own"
+  on public.profiles for update
+  to authenticated
+  using (auth.uid() = id)
+  with check (auth.uid() = id);
+
+drop policy if exists "profiles_delete_own" on public.profiles;
+create policy "profiles_delete_own"
+  on public.profiles for delete
+  to authenticated
+  using (auth.uid() = id);
 
 -- Políticas para shopping_lists
 drop policy if exists "lists_select_own" on public.shopping_lists;
 create policy "lists_select_own"
   on public.shopping_lists for select
+  to authenticated
   using (auth.uid() = user_id);
 
 drop policy if exists "lists_insert_own" on public.shopping_lists;
 create policy "lists_insert_own"
   on public.shopping_lists for insert
+  to authenticated
   with check (auth.uid() = user_id);
 
 drop policy if exists "lists_update_own" on public.shopping_lists;
 create policy "lists_update_own"
   on public.shopping_lists for update
+  to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
 drop policy if exists "lists_delete_own" on public.shopping_lists;
 create policy "lists_delete_own"
   on public.shopping_lists for delete
+  to authenticated
   using (auth.uid() = user_id);
 
 -- Políticas para shopping_items
 drop policy if exists "items_select_own" on public.shopping_items;
 create policy "items_select_own"
   on public.shopping_items for select
+  to authenticated
   using (auth.uid() = user_id);
 
 drop policy if exists "items_insert_own" on public.shopping_items;
 create policy "items_insert_own"
   on public.shopping_items for insert
+  to authenticated
   with check (
     auth.uid() = user_id
     and exists (
@@ -124,10 +257,19 @@ create policy "items_insert_own"
 drop policy if exists "items_update_own" on public.shopping_items;
 create policy "items_update_own"
   on public.shopping_items for update
+  to authenticated
   using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  with check (
+    auth.uid() = user_id
+    and exists (
+      select 1
+      from public.shopping_lists l
+      where l.id = list_id and l.user_id = auth.uid()
+    )
+  );
 
 drop policy if exists "items_delete_own" on public.shopping_items;
 create policy "items_delete_own"
   on public.shopping_items for delete
+  to authenticated
   using (auth.uid() = user_id);

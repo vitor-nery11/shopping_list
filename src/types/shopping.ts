@@ -1,4 +1,11 @@
-export type ViewName = 'home' | 'listas' | 'upload' | 'review' | 'list';
+export type ViewName = 'home' | 'listas' | 'upload' | 'review' | 'list' | 'auth';
+
+export interface UserProfile {
+  id: string;
+  fullName: string;
+  email: string;
+  avatarUrl: string | null;
+}
 
 export interface ShoppingItem {
   id: string;
