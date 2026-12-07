@@ -1476,6 +1476,11 @@ input[data-f='valor']:placeholder-shown::placeholder {
   gap: 2px;
 }
 
+.receipt-stat:last-child {
+  align-items: flex-end;
+  text-align: right;
+}
+
 .receipt-stat span {
   font-size: 0.8rem;
   color: var(--muted);

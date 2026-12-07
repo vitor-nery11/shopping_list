@@ -11,8 +11,7 @@ const STEPS: Array<{ view: ViewName; label: string }> = [
 ];
 
 export function StepsIndicator({ currentView }: StepsIndicatorProps) {
-  const showSteps =
-    currentView === 'upload' || currentView === 'review' || currentView === 'list';
+  const showSteps = currentView === 'upload' || currentView === 'review';
 
   if (!showSteps) return null;
 
