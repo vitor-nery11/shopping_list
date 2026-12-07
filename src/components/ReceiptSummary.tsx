@@ -11,7 +11,8 @@ export function ReceiptSummary({ items }: ReceiptSummaryProps) {
   const inCart = checkedItems.reduce((sum, item) => sum + itemSubtotal(item), 0);
   const remaining = total - inCart;
   const withoutPrice = items.filter((item) => item.valor == null).length;
-  const progressPercent = items.length > 0 ? (checkedItems.length / items.length) * 100 : 0;
+  const progressPercent =
+    items.length > 0 ? (checkedItems.length / items.length) * 100 : 0;
 
   return (
     <section className="receipt" aria-label="Resumo">

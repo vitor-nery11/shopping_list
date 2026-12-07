@@ -63,15 +63,14 @@ function loadInitialLists(
   return cloudSyncEnabled ? loadUserCache(user.id) : loadLocalListsForUser(user);
 }
 
-export function useShoppingLists(
-  user: UserProfile | null,
-  cloudSyncEnabled = true
-) {
+export function useShoppingLists(user: UserProfile | null, cloudSyncEnabled = true) {
   const userId = user?.id ?? null;
   const isOnline = useOnlineStatus();
   const useCloud = Boolean(userId && cloudSyncEnabled);
 
-  const [prevScope, setPrevScope] = useState<string>(() => `${userId ?? ''}:${cloudSyncEnabled}`);
+  const [prevScope, setPrevScope] = useState<string>(
+    () => `${userId ?? ''}:${cloudSyncEnabled}`
+  );
   const [lists, setLists] = useState<ShoppingList[]>(() =>
     loadInitialLists(user, cloudSyncEnabled)
   );
@@ -81,8 +80,8 @@ export function useShoppingLists(
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(() =>
     useCloud && userId ? loadQueue(userId).length : 0
   );
-  const [cloudLocalPendingCount, setCloudLocalPendingCount] = useState<number>(() =>
-    loadDatabase().listas.length
+  const [cloudLocalPendingCount, setCloudLocalPendingCount] = useState<number>(
+    () => loadDatabase().listas.length
   );
 
   const skipNextLocalSaveRef = useRef<boolean>(false);
@@ -380,7 +379,9 @@ export function useShoppingLists(
             if (!row?.id || typeof row.nome !== 'string') return;
             const nextName = row.nome;
             setLists((prev) =>
-              prev.map((list) => (list.id === row.id ? { ...list, nome: nextName } : list))
+              prev.map((list) =>
+                list.id === row.id ? { ...list, nome: nextName } : list
+              )
             );
           } else if (payload.eventType === 'DELETE') {
             const oldRow = payload.old as { id?: string } | null;

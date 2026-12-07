@@ -1,4 +1,5 @@
-export type ViewName = 'home' | 'listas' | 'upload' | 'review' | 'list' | 'auth' | 'invite';
+export type ViewName =
+  'home' | 'listas' | 'upload' | 'review' | 'list' | 'auth' | 'invite';
 
 export interface UserProfile {
   id: string;

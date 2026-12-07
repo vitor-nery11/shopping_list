@@ -83,12 +83,10 @@ export function getFriendlyErrorMessage(err: unknown): string {
       'O PDF é maior que 20 MB. Tente compactar o arquivo ou enviar fotos das páginas.',
     empty:
       'Não encontrei itens nesse conteúdo. Tente outro arquivo ou comece uma lista em branco.',
-    parse:
-      'A IA respondeu em um formato inesperado. Envie o arquivo de novo.',
+    parse: 'A IA respondeu em um formato inesperado. Envie o arquivo de novo.',
     trunc:
       'A resposta da IA veio cortada por ser muito longa. Tente enviar menos páginas por vez.',
-    imgfail:
-      'Não consegui abrir essa foto. Tente enviar em JPG ou PNG.',
+    imgfail: 'Não consegui abrir essa foto. Tente enviar em JPG ou PNG.',
     invalid_api_key:
       'A chave da API do Gemini parece inválida ou sem permissão. Verifique VITE_GEMINI_API_KEY no arquivo .env e tente novamente.',
     model_unavailable:
@@ -432,17 +430,9 @@ export async function analyzeShoppingFile(
       ? ` Esta é a parte ${batch + 1} de ${totalBatches}, continuação das anteriores. O último bloco da parte anterior se chamava "${prevBlock}": se os primeiros itens desta parte não tiverem um título acima deles, coloque-os nesse bloco.`
       : '';
 
-    const slice = strips.slice(
-      batch * IMAGES_PER_BATCH,
-      (batch + 1) * IMAGES_PER_BATCH
-    );
+    const slice = strips.slice(batch * IMAGES_PER_BATCH, (batch + 1) * IMAGES_PER_BATCH);
 
-    const result = await callGemini(
-      ai,
-      basePrompt + continuationHint,
-      slice,
-      onStatus
-    );
+    const result = await callGemini(ai, basePrompt + continuationHint, slice, onStatus);
     const parsed = parseAIResponse(result.text, result.truncated);
 
     // Deduplica itens repetidos na faixa de sobreposição (comparando com os últimos 5 itens)

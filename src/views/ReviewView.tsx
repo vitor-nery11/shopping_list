@@ -119,7 +119,8 @@ export function ReviewView({
         {draftItems.map((item, index) => {
           const currentBlock = item.bloco || '';
           const prevBlock = index > 0 ? draftItems[index - 1].bloco || '' : null;
-          const showBlockHeader = hasBlocks && (index === 0 || currentBlock !== prevBlock);
+          const showBlockHeader =
+            hasBlocks && (index === 0 || currentBlock !== prevBlock);
 
           const blockGroup = showBlockHeader
             ? draftItems.filter((x) => (x.bloco || '') === currentBlock)
@@ -139,8 +140,7 @@ export function ReviewView({
                     Salvar <b>{currentBlock || 'Sem título'}</b> como lista
                   </span>
                   <span className="notion-pill bh-count">
-                    {blockGroup.length}{' '}
-                    {blockGroup.length === 1 ? 'item' : 'itens'}
+                    {blockGroup.length} {blockGroup.length === 1 ? 'item' : 'itens'}
                   </span>
                 </label>
               )}

@@ -50,9 +50,7 @@ export function InviteView({ currentUser, onAccepted, onGoLists }: InviteViewPro
       const listId = await acceptListInvite(token, currentUser);
       await onAccepted(listId);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Não foi possível entrar na lista.'
-      );
+      setError(err instanceof Error ? err.message : 'Não foi possível entrar na lista.');
       setAccepting(false);
     }
   };
@@ -62,7 +60,13 @@ export function InviteView({ currentUser, onAccepted, onGoLists }: InviteViewPro
       <div className="auth-card invite-card">
         <header className="auth-page-header">
           <span className="home-eyebrow">Convite de lista compartilhada</span>
-          <h1>{loading ? 'Verificando convite…' : preview ? preview.listName : 'Convite indisponível'}</h1>
+          <h1>
+            {loading
+              ? 'Verificando convite…'
+              : preview
+                ? preview.listName
+                : 'Convite indisponível'}
+          </h1>
           {preview && (
             <p className="home-subtitle">
               <b>{preview.ownerName}</b> convidou você para colaborar nesta lista em tempo

@@ -73,7 +73,9 @@ export function AuthBar({
     }
     if (isSupabaseConfigured && pendingSyncCount > 0) {
       return `${pendingSyncCount} ${
-        pendingSyncCount === 1 ? 'alteração aguardando envio' : 'alterações aguardando envio'
+        pendingSyncCount === 1
+          ? 'alteração aguardando envio'
+          : 'alterações aguardando envio'
       }`;
     }
     return null;
@@ -115,11 +117,7 @@ export function AuthBar({
               Sincronizar
             </button>
           )}
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => void onSignOut()}
-          >
+          <button type="button" className="btn ghost" onClick={() => void onSignOut()}>
             Sair
           </button>
         </div>
@@ -129,8 +127,8 @@ export function AuthBar({
         <div className="auth-migrate">
           <span>
             Você tem {localPendingCount}{' '}
-            {localPendingCount === 1 ? 'lista antiga salva' : 'listas antigas salvas'} neste
-            aparelho.
+            {localPendingCount === 1 ? 'lista antiga salva' : 'listas antigas salvas'}{' '}
+            neste aparelho.
           </span>
           <button
             type="button"
@@ -152,11 +150,7 @@ export function AuthBar({
       {syncError && (
         <div className="msg auth-err" role="status">
           <span>{syncError}</span>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => void onRetrySync()}
-          >
+          <button type="button" className="btn ghost" onClick={() => void onRetrySync()}>
             Tentar novamente
           </button>
         </div>

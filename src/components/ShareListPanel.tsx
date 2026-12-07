@@ -190,9 +190,7 @@ export function ShareListPanel({
       )}
 
       <div className="share-members">
-        <span className="share-members-label">
-          Participantes ({members.length})
-        </span>
+        <span className="share-members-label">Participantes ({members.length})</span>
         <ul className="share-members-list">
           {members.map((member) => {
             const isSelf = member.userId === currentUser.id;

@@ -353,9 +353,7 @@ export function App() {
           <Route
             path="/convite/:token"
             element={
-              <UnauthenticatedInviteRedirect
-                onCaptureToken={handleCaptureInviteToken}
-              />
+              <UnauthenticatedInviteRedirect onCaptureToken={handleCaptureInviteToken} />
             }
           />
           <Route path="*" element={<Navigate to="/login" replace />} />
@@ -451,10 +449,7 @@ export function App() {
         <Route
           path="/enviar"
           element={
-            <UploadView
-              onBackHome={() => navigate('/')}
-              onExtracted={handleExtracted}
-            />
+            <UploadView onBackHome={() => navigate('/')} onExtracted={handleExtracted} />
           }
         />
         <Route
@@ -464,9 +459,7 @@ export function App() {
               <ReviewView
                 draftItems={draftSession.items}
                 sourceName={draftSession.sourceName}
-                onChangeDraft={(items) =>
-                  setDraftSession((prev) => ({ ...prev, items }))
-                }
+                onChangeDraft={(items) => setDraftSession((prev) => ({ ...prev, items }))}
                 onBackUpload={handleBackFromReview}
                 onConfirm={handleConfirmDraft}
               />
@@ -478,19 +471,13 @@ export function App() {
         <Route
           path="/login"
           element={
-            <Navigate
-              to={pendingInvite ? `/convite/${pendingInvite}` : '/'}
-              replace
-            />
+            <Navigate to={pendingInvite ? `/convite/${pendingInvite}` : '/'} replace />
           }
         />
         <Route
           path="/cadastro"
           element={
-            <Navigate
-              to={pendingInvite ? `/convite/${pendingInvite}` : '/'}
-              replace
-            />
+            <Navigate to={pendingInvite ? `/convite/${pendingInvite}` : '/'} replace />
           }
         />
         <Route path="*" element={<Navigate to="/" replace />} />

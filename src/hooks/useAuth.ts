@@ -113,21 +113,24 @@ export function useAuth() {
     };
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
-    if (!supabase) {
-      const result = await localSignIn(email, password);
-      if (result.user) {
-        setUser(result.user);
+  const signIn = useCallback(
+    async (email: string, password: string): Promise<AuthResult> => {
+      if (!supabase) {
+        const result = await localSignIn(email, password);
+        if (result.user) {
+          setUser(result.user);
+        }
+        return { error: result.error };
       }
-      return { error: result.error };
-    }
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    return { error: error ? translateAuthError(error.message) : null };
-  }, []);
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      return { error: error ? translateAuthError(error.message) : null };
+    },
+    []
+  );
 
   const signUp = useCallback(
     async (fullName: string, email: string, password: string): Promise<AuthResult> => {

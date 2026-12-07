@@ -31,7 +31,9 @@ export async function fetchUserProfile(userId: string): Promise<UserProfile | nu
   return mapProfileFromDB(data as ProfileRowDB);
 }
 
-export async function upsertUserProfile(profile: UserProfile): Promise<UserProfile | null> {
+export async function upsertUserProfile(
+  profile: UserProfile
+): Promise<UserProfile | null> {
   if (!supabase) return null;
 
   const { data, error } = await supabase

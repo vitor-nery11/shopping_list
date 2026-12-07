@@ -45,16 +45,14 @@ export function useListPresence(
       setParticipants(Array.from(unique.values()));
     };
 
-    channel
-      .on('presence', { event: 'sync' }, syncState)
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          void channel.track({
-            userId: user.id,
-            fullName: user.fullName || user.email,
-          });
-        }
-      });
+    channel.on('presence', { event: 'sync' }, syncState).subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        void channel.track({
+          userId: user.id,
+          fullName: user.fullName || user.email,
+        });
+      }
+    });
 
     return () => {
       void client.removeChannel(channel);

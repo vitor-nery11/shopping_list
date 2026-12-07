@@ -1,10 +1,7 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { ScanAnimation } from '../components/ScanAnimation';
 import { createBlankDraftItem, createDemoDraftItems } from '../constants/shopping';
-import {
-  analyzeShoppingFile,
-  getFriendlyErrorMessage,
-} from '../services/geminiService';
+import { analyzeShoppingFile, getFriendlyErrorMessage } from '../services/geminiService';
 import type { DraftItem } from '../types/shopping';
 
 interface UploadViewProps {

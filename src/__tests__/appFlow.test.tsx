@@ -188,8 +188,6 @@ describe('Full shopping list user flow (E2E integration)', () => {
     await user.click(await screen.findByRole('button', { name: /Minhas listas/i }));
     await user.click(screen.getByText('Mercado da Casa'));
     expect(await screen.findByText('Café especial')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Compartilhada (2)' })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Compartilhada (2)' })).toBeInTheDocument();
   });
 });

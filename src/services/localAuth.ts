@@ -47,7 +47,11 @@ function toProfile(user: StoredLocalUser): UserProfile {
 
 async function hashPassword(password: string, salt: string): Promise<string> {
   const input = `${salt}:${password}`;
-  if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+  if (
+    typeof crypto !== 'undefined' &&
+    crypto.subtle &&
+    typeof TextEncoder !== 'undefined'
+  ) {
     try {
       const bytes = new TextEncoder().encode(input);
       const digest = await crypto.subtle.digest('SHA-256', bytes);

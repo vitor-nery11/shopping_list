@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { ShoppingItem, ShoppingList } from '../../types/shopping';
 import { compactEnqueue, enqueueMutation, loadQueue, saveQueue } from '../offlineQueue';
 
-function makeItem(id: string, nome: string, overrides: Partial<ShoppingItem> = {}): ShoppingItem {
+function makeItem(
+  id: string,
+  nome: string,
+  overrides: Partial<ShoppingItem> = {}
+): ShoppingItem {
   return {
     id,
     nome,
@@ -57,7 +61,12 @@ describe('offlineQueue coalescing & race-condition safety', () => {
     );
     queue = compactEnqueue(
       queue,
-      { type: 'update_item', listId: 'l1', itemId: 'i1', patch: { valor: 21.9, ok: true } },
+      {
+        type: 'update_item',
+        listId: 'l1',
+        itemId: 'i1',
+        patch: { valor: 21.9, ok: true },
+      },
       new Set()
     );
 

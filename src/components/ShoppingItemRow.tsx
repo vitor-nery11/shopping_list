@@ -22,11 +22,7 @@ interface ShoppingItemEditPanelProps {
   onDelete: () => void;
 }
 
-function ShoppingItemEditPanel({
-  item,
-  onUpdate,
-  onDelete,
-}: ShoppingItemEditPanelProps) {
+function ShoppingItemEditPanel({ item, onUpdate, onDelete }: ShoppingItemEditPanelProps) {
   const [nomeText, setNomeText] = useState(item.nome);
   const [marcaText, setMarcaText] = useState(item.marca ?? '');
   const [valorText, setValorText] = useState(() => formatDecimalInput(item.valor));

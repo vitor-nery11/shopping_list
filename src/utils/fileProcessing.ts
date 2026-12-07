@@ -59,7 +59,10 @@ export async function sliceImageToStrips(file: File): Promise<Base64Part[]> {
     const scale = targetWidth / bmp.width;
     const targetHeight = Math.round(bmp.height * scale);
 
-    const stripHeight = Math.max(Math.round(1.2e6 / targetWidth), Math.ceil(targetHeight / 11));
+    const stripHeight = Math.max(
+      Math.round(1.2e6 / targetWidth),
+      Math.ceil(targetHeight / 11)
+    );
     const overlap = Math.round(stripHeight * 0.08);
     const count =
       targetHeight <= stripHeight
@@ -106,7 +109,9 @@ export async function sliceImageToStrips(file: File): Promise<Base64Part[]> {
       );
 
       if (!blob) {
-        const err = new Error('Falha ao gerar faixa da imagem.') as Error & { code: string };
+        const err = new Error('Falha ao gerar faixa da imagem.') as Error & {
+          code: string;
+        };
         err.code = 'imgfail';
         throw err;
       }

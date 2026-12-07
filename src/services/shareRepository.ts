@@ -140,7 +140,10 @@ export async function getInvitePreview(token: string): Promise<InvitePreview | n
   };
 }
 
-export async function acceptListInvite(token: string, user: UserProfile): Promise<string> {
+export async function acceptListInvite(
+  token: string,
+  user: UserProfile
+): Promise<string> {
   const cleanToken = token.trim();
   if (!cleanToken) {
     throw new Error('Link de convite inválido.');

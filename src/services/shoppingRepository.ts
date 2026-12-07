@@ -81,7 +81,9 @@ function mapListFromDB(
   const items = Array.isArray(row.shopping_items)
     ? row.shopping_items
         .slice()
-        .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
+        .sort((a, b) =>
+          String(a.created_at || '').localeCompare(String(b.created_at || ''))
+        )
         .map(mapItemFromDB)
     : [];
 
@@ -218,10 +220,7 @@ export async function insertListsWithItems(
 
 export async function updateListNameInDB(listId: string, nome: string): Promise<void> {
   const client = requireClient();
-  const { error } = await client
-    .from('shopping_lists')
-    .update({ nome })
-    .eq('id', listId);
+  const { error } = await client.from('shopping_lists').update({ nome }).eq('id', listId);
   if (error) throw error;
 }
 
@@ -276,10 +275,7 @@ export async function updateItemInDB(
 
   if (Object.keys(payload).length === 0) return;
 
-  const { error } = await client
-    .from('shopping_items')
-    .update(payload)
-    .eq('id', itemId);
+  const { error } = await client.from('shopping_items').update(payload).eq('id', itemId);
   if (error) throw error;
 }
 

@@ -96,7 +96,10 @@ function sortListsByCreatedDesc(lists: ShoppingList[]): ShoppingList[] {
 /**
  * Migra listas antigas salvas no cache por usuário para o store compartilhável.
  */
-function migrateLegacyUserCacheIfNeeded(user: UserProfile, store: LocalSharedStore): boolean {
+function migrateLegacyUserCacheIfNeeded(
+  user: UserProfile,
+  store: LocalSharedStore
+): boolean {
   try {
     const legacyKey = LEGACY_USER_CACHE_PREFIX + user.id;
     const raw = localStorage.getItem(legacyKey);
@@ -132,7 +135,10 @@ export function loadLocalListsForUser(user: UserProfile): ShoppingList[] {
   return sortListsByCreatedDesc(accessible);
 }
 
-export function saveLocalListsForUser(user: UserProfile, nextUserLists: ShoppingList[]): void {
+export function saveLocalListsForUser(
+  user: UserProfile,
+  nextUserLists: ShoppingList[]
+): void {
   const store = loadStore();
   const nextIds = new Set(nextUserLists.map((l) => l.id));
 
@@ -141,7 +147,8 @@ export function saveLocalListsForUser(user: UserProfile, nextUserLists: Shopping
     const existing = store.lists[listId];
     const hasAccess =
       existing.ownerId === user.id ||
-      (Array.isArray(existing.members) && existing.members.some((m) => m.userId === user.id));
+      (Array.isArray(existing.members) &&
+        existing.members.some((m) => m.userId === user.id));
 
     if (hasAccess && !nextIds.has(listId)) {
       if (existing.ownerId === user.id) {
@@ -167,7 +174,8 @@ export function saveLocalListsForUser(user: UserProfile, nextUserLists: Shopping
       store.lists[list.id] = {
         ...list,
         ownerId: existing.ownerId || list.ownerId || user.id,
-        members: list.members && list.members.length > 0 ? list.members : existing.members,
+        members:
+          list.members && list.members.length > 0 ? list.members : existing.members,
       };
     } else {
       store.lists[list.id] = ensureOwnerMember(list, user);

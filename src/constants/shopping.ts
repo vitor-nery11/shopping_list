@@ -54,7 +54,9 @@ export function createBlankDraftItem(bloco: string | null = null): DraftItem {
 }
 
 export function createDemoDraftItems(): DraftItem[] {
-  const rows: Array<[string, string, number, string | null, string | null, number | null]> = [
+  const rows: Array<
+    [string, string, number, string | null, string | null, number | null]
+  > = [
     ['Tomate', 'Hortifruti', 1, 'kg', null, null],
     ['Banana prata', 'Hortifruti', 1, 'dúzia', null, 6.9],
     ['Arroz branco 5 kg', 'Mercearia', 1, null, 'Tio João', 28.9],
