@@ -65,7 +65,7 @@ describe('Full shopping list user flow (E2E integration)', () => {
     expect(screen.getByText('0 de 9 itens')).toBeInTheDocument();
 
     // 7. Volta para Minhas listas, renomeia e apaga com confirmação em 2 toques
-    await user.click(screen.getByRole('button', { name: '← Minhas listas' }));
+    await user.click(screen.getByRole('button', { name: 'Voltar para Minhas listas' }));
     expect(screen.getByRole('heading', { name: 'Minhas listas' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Renomear' }));
@@ -95,8 +95,10 @@ describe('Full shopping list user flow (E2E integration)', () => {
     await user.click(screen.getByRole('button', { name: '+ Criar lista' }));
     await user.type(screen.getByLabelText('Nome da nova lista'), 'Lista da Ana{enter}');
     expect(screen.getByRole('heading', { name: 'Lista da Ana' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
 
-    // Sai da conta da Ana
+    // Volta para Minhas listas e sai da conta da Ana
+    await user.click(screen.getByRole('button', { name: 'Voltar para Minhas listas' }));
     await user.click(screen.getByRole('button', { name: 'Sair' }));
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
 
@@ -143,7 +145,8 @@ describe('Full shopping list user flow (E2E integration)', () => {
     expect(inviteInput.value).toContain('/convite/');
     const invitePath = new URL(inviteInput.value).pathname;
 
-    // 2. Lara sai da conta
+    // 2. Lara volta para Minhas listas e sai da conta
+    await user.click(screen.getByRole('button', { name: 'Voltar para Minhas listas' }));
     await user.click(screen.getByRole('button', { name: 'Sair' }));
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
     unmount();
@@ -174,7 +177,8 @@ describe('Full shopping list user flow (E2E integration)', () => {
     await user.type(screen.getByLabelText('Novo item'), 'Café especial{enter}');
     expect(screen.getByText('Café especial')).toBeInTheDocument();
 
-    // 5. Vitor sai e Lara entra de volta -> vê o item adicionado por Vitor
+    // 5. Vitor volta para Minhas listas, sai e Lara entra de volta -> vê o item adicionado por Vitor
+    await user.click(screen.getByRole('button', { name: 'Voltar para Minhas listas' }));
     await user.click(screen.getByRole('button', { name: 'Sair' }));
     await screen.findByRole('heading', { name: 'Entrar' });
     await user.type(screen.getByLabelText('E-mail'), 'lara-share@exemplo.com');

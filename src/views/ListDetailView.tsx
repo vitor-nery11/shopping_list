@@ -9,6 +9,7 @@ import { formatShortDate } from '../utils/format';
 interface ListDetailViewProps {
   list: ShoppingList;
   currentUser: UserProfile;
+  isOnline?: boolean;
   focusQuickAdd?: boolean;
   onBackLists: () => void;
   onGoUpload: () => void;
@@ -24,6 +25,7 @@ interface ListDetailViewProps {
 export function ListDetailView({
   list,
   currentUser,
+  isOnline = true,
   focusQuickAdd = false,
   onBackLists,
   onGoUpload,
@@ -74,36 +76,59 @@ export function ListDetailView({
   const shortDate = formatShortDate(list.criada);
 
   return (
-    <section className="page-section">
-      <button className="btn ghost back" type="button" onClick={onBackLists}>
-        ← Minhas listas
-      </button>
-
-      <header className="page-header">
-        <div className="list-title-row">
-          <h1>{list.nome}</h1>
-          <button
-            type="button"
-            className={`btn ${shareOpen ? '' : 'line'} share-trigger`}
-            aria-expanded={shareOpen}
-            onClick={() => setShareOpen((prev) => !prev)}
+    <section className="page-section list-detail-page">
+      <header className="list-topbar">
+        <button
+          className="list-back-btn"
+          type="button"
+          aria-label="Voltar para Minhas listas"
+          title="Voltar para Minhas listas"
+          onClick={onBackLists}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
           >
-            {isShared ? `Compartilhada (${memberCount})` : 'Compartilhar'}
-          </button>
-        </div>
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </button>
 
-        <div className="page-meta-props">
-          {shortDate && <span className="notion-pill">Criada em {shortDate}</span>}
-          {list.src && <span className="notion-pill">Origem: {list.src}</span>}
-          {activeParticipants.length > 1 && (
-            <span className="notion-pill live-pill">
-              <span className="api-dot ok" aria-hidden="true" />
-              Ao vivo · {activeParticipants.length} pessoas nesta lista
-            </span>
-          )}
-          <span className="page-hint">Toque em um item para editar.</span>
-        </div>
+        <h1 className="list-topbar-title">{list.nome}</h1>
+
+        <button
+          type="button"
+          className={`btn ${shareOpen ? '' : 'line'} share-trigger`}
+          aria-expanded={shareOpen}
+          onClick={() => setShareOpen((prev) => !prev)}
+        >
+          {isShared ? `Compartilhada (${memberCount})` : 'Compartilhar'}
+        </button>
       </header>
+
+      <div className="page-meta-props list-meta-bar">
+        {shortDate && <span className="notion-pill">Criada em {shortDate}</span>}
+        {list.src && <span className="notion-pill">Origem: {list.src}</span>}
+        {!isOnline && (
+          <span className="notion-pill live-pill">
+            <span className="api-dot" aria-hidden="true" />
+            Offline · salvo localmente
+          </span>
+        )}
+        {activeParticipants.length > 1 && (
+          <span className="notion-pill live-pill">
+            <span className="api-dot ok" aria-hidden="true" />
+            Ao vivo · {activeParticipants.length} pessoas nesta lista
+          </span>
+        )}
+        <span className="page-hint">Toque em um item para editar.</span>
+      </div>
 
       {shareOpen && (
         <ShareListPanel

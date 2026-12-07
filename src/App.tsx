@@ -82,6 +82,7 @@ function UnauthenticatedInviteRedirect({
 interface ListDetailRouteProps {
   lists: ShoppingList[];
   currentUser: UserProfile;
+  isOnline: boolean;
   loading: boolean;
   onBackLists: () => void;
   onGoUpload: () => void;
@@ -97,6 +98,7 @@ interface ListDetailRouteProps {
 function ListDetailRoute({
   lists,
   currentUser,
+  isOnline,
   loading,
   onBackLists,
   onGoUpload,
@@ -149,6 +151,7 @@ function ListDetailRoute({
       key={activeList.id}
       list={activeList}
       currentUser={currentUser}
+      isOnline={isOnline}
       focusQuickAdd={focusQuickAdd}
       onBackLists={onBackLists}
       onGoUpload={onGoUpload}
@@ -361,21 +364,25 @@ export function App() {
     );
   }
 
+  const showAuthBar = currentView === 'home' || currentView === 'listas';
+
   return (
     <main>
-      <AuthBar
-        user={user}
-        isSupabaseConfigured={isSupabaseConfigured}
-        isOnline={isOnline}
-        syncLoading={syncLoading}
-        isSyncing={isSyncing}
-        pendingSyncCount={pendingSyncCount}
-        syncError={syncError}
-        localPendingCount={localPendingCount}
-        onSignOut={handleSignOut}
-        onMigrateLocal={migrateLocalToCloud}
-        onRetrySync={reloadFromCloud}
-      />
+      {showAuthBar && (
+        <AuthBar
+          user={user}
+          isSupabaseConfigured={isSupabaseConfigured}
+          isOnline={isOnline}
+          syncLoading={syncLoading}
+          isSyncing={isSyncing}
+          pendingSyncCount={pendingSyncCount}
+          syncError={syncError}
+          localPendingCount={localPendingCount}
+          onSignOut={handleSignOut}
+          onMigrateLocal={migrateLocalToCloud}
+          onRetrySync={reloadFromCloud}
+        />
+      )}
 
       <StepsIndicator currentView={currentView} />
 
@@ -413,6 +420,7 @@ export function App() {
             <ListDetailRoute
               lists={lists}
               currentUser={user}
+              isOnline={isOnline}
               loading={syncLoading}
               onBackLists={() => navigate('/listas')}
               onGoUpload={() => navigate('/enviar')}

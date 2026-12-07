@@ -67,7 +67,7 @@ test.describe('Lista de Compras — E2E em navegador real', () => {
     await expect(page.getByText('1 de 8 itens')).toBeVisible();
 
     // 7. Volta para Minhas listas, renomeia e apaga em 2 toques
-    await page.getByRole('button', { name: '← Minhas listas' }).click();
+    await page.getByRole('button', { name: 'Voltar para Minhas listas' }).click();
     await expect(page).toHaveURL(/\/listas$/);
     await expect(page.getByRole('heading', { name: 'Minhas listas' })).toBeVisible();
 
@@ -128,7 +128,7 @@ test.describe('Lista de Compras — E2E em navegador real', () => {
 
     // Simula queda total de internet dentro do supermercado
     await context.setOffline(true);
-    await expect(page.locator('.auth-bar').getByText(/Offline/i)).toBeVisible();
+    await expect(page.getByText(/Offline/i)).toBeVisible();
 
     // Adiciona e marca item sem internet
     await page.getByLabel('Novo item').fill('Café em pó');
@@ -167,7 +167,7 @@ test.describe('Lista de Compras — E2E em navegador real', () => {
     await page.getByRole('button', { name: 'Confirmar lista (8 itens)' }).click();
     await checkNoHorizontalOverflow();
 
-    await page.getByRole('button', { name: '← Minhas listas' }).click();
+    await page.getByRole('button', { name: 'Voltar para Minhas listas' }).click();
     await checkNoHorizontalOverflow();
   });
 });
