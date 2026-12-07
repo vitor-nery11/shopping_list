@@ -1567,12 +1567,25 @@ input[data-f='valor']:placeholder-shown::placeholder {
   }
 }
 
+@media (max-width: 600px) {
+  .auth-page {
+    min-height: auto;
+    align-items: flex-start;
+    padding: 20px 0 24px;
+  }
+  .auth-card {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
 @media (max-width: 520px) {
   main {
     padding: 16px 16px 56px;
-  }
-  .auth-card {
-    padding: 20px;
   }
   .home {
     padding-top: 16px;
