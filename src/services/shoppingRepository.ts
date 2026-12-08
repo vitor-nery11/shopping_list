@@ -29,10 +29,9 @@ interface ListMemberRowDB {
   role: ListMemberRole;
 }
 
-interface ProfileRowDB {
+interface PublicProfileRowDB {
   id: string;
   full_name: string | null;
-  email: string;
   avatar_url: string | null;
 }
 
@@ -76,7 +75,7 @@ export function mapItemFromDB(row: ShoppingItemRowDB): ShoppingItem {
 
 function mapListFromDB(
   row: ShoppingListRowDB,
-  profilesById: Map<string, ProfileRowDB>
+  profilesById: Map<string, PublicProfileRowDB>
 ): ShoppingList {
   const items = Array.isArray(row.shopping_items)
     ? row.shopping_items
@@ -90,13 +89,10 @@ function mapListFromDB(
   const rawMembers = Array.isArray(row.list_members) ? row.list_members : [];
   const members: ListMember[] = rawMembers.map((member) => {
     const profile = profilesById.get(member.user_id);
-    const email = profile?.email || '';
-    const fallbackName = email ? email.split('@')[0] : 'Participante';
     return {
       userId: member.user_id,
       role: member.role === 'owner' ? 'owner' : 'editor',
-      fullName: profile?.full_name?.trim() || fallbackName,
-      email,
+      fullName: profile?.full_name?.trim() || 'Participante',
       avatarUrl: profile?.avatar_url ?? null,
     };
   });
@@ -140,15 +136,14 @@ export async function fetchUserLists(): Promise<ShoppingList[]> {
     row.list_members?.forEach((m) => memberIds.add(m.user_id));
   });
 
-  const profilesById = new Map<string, ProfileRowDB>();
+  const profilesById = new Map<string, PublicProfileRowDB>();
   if (memberIds.size > 0) {
-    const { data: profiles } = await client
-      .from('profiles')
-      .select('id, full_name, email, avatar_url')
-      .in('id', Array.from(memberIds));
+    const { data: profiles } = await client.rpc('get_shared_member_profiles', {
+      target_user_ids: Array.from(memberIds),
+    });
 
     if (Array.isArray(profiles)) {
-      (profiles as ProfileRowDB[]).forEach((p) => {
+      (profiles as PublicProfileRowDB[]).forEach((p) => {
         profilesById.set(p.id, p);
       });
     }

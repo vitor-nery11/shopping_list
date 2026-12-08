@@ -3,6 +3,9 @@ import type { User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   getLocalSessionUser,
+  localHasValidResetToken,
+  localRequestPasswordReset,
+  localResetPasswordWithToken,
   localSignIn,
   localSignOut,
   localSignUp,
@@ -13,6 +16,14 @@ import type { UserProfile } from '../types/shopping';
 export interface AuthResult {
   error: string | null;
   needsEmailConfirmation?: boolean;
+  localResetPath?: string;
+}
+
+function hasRecoveryParamsInUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  const hash = window.location.hash || '';
+  const search = window.location.search || '';
+  return hash.includes('type=recovery') || search.includes('type=recovery');
 }
 
 function translateAuthError(message: string): string {
@@ -28,6 +39,15 @@ function translateAuthError(message: string): string {
   }
   if (lower.includes('password should be at least')) {
     return 'A senha precisa ter pelo menos 6 caracteres.';
+  }
+  if (lower.includes('new password should be different')) {
+    return 'A nova senha precisa ser diferente da senha atual.';
+  }
+  if (lower.includes('rate limit') || lower.includes('too many requests')) {
+    return 'Muitas solicitações em sequência. Aguarde alguns instantes e tente novamente.';
+  }
+  if (lower.includes('auth session missing') || lower.includes('expired')) {
+    return 'Link de recuperação inválido ou expirado. Solicite um novo link.';
   }
   if (lower.includes('invalid email') || lower.includes('unable to validate email')) {
     return 'Informe um endereço de e-mail válido.';
@@ -61,6 +81,9 @@ export function useAuth() {
     isSupabaseConfigured ? null : getLocalSessionUser()
   );
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState<boolean>(() =>
+    isSupabaseConfigured ? hasRecoveryParamsInUrl() : false
+  );
 
   useEffect(() => {
     if (!supabase) return;
@@ -103,7 +126,12 @@ export function useAuth() {
         setLoading(false);
       });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecoveryMode(true);
+      } else if (event === 'SIGNED_OUT') {
+        setPasswordRecoveryMode(false);
+      }
       hydrateSessionUser(session?.user ?? null);
     });
 
@@ -165,7 +193,59 @@ export function useAuth() {
     []
   );
 
+  const requestPasswordReset = useCallback(async (email: string): Promise<AuthResult> => {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      return { error: 'Informe um endereço de e-mail válido.' };
+    }
+
+    if (!supabase) {
+      return localRequestPasswordReset(trimmedEmail);
+    }
+
+    const redirectTo =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/redefinir-senha`
+        : undefined;
+
+    const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+      redirectTo,
+    });
+    return { error: error ? translateAuthError(error.message) : null };
+  }, []);
+
+  const updatePassword = useCallback(
+    async (newPassword: string, localResetToken?: string): Promise<AuthResult> => {
+      if (newPassword.length < 6) {
+        return { error: 'A senha precisa ter pelo menos 6 caracteres.' };
+      }
+
+      if (!supabase) {
+        return localResetPasswordWithToken(localResetToken || '', newPassword);
+      }
+
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        return { error: translateAuthError(error.message) };
+      }
+
+      setPasswordRecoveryMode(false);
+      return { error: null };
+    },
+    []
+  );
+
+  const clearPasswordRecovery = useCallback(() => {
+    setPasswordRecoveryMode(false);
+  }, []);
+
+  const hasValidLocalResetToken = useCallback((token: string): boolean => {
+    if (isSupabaseConfigured) return false;
+    return localHasValidResetToken(token);
+  }, []);
+
   const signOut = useCallback(async () => {
+    setPasswordRecoveryMode(false);
     if (!supabase) {
       localSignOut();
       setUser(null);
@@ -178,8 +258,13 @@ export function useAuth() {
     user,
     loading,
     isSupabaseConfigured,
+    passwordRecoveryMode,
     signIn,
     signUp,
     signOut,
+    requestPasswordReset,
+    updatePassword,
+    clearPasswordRecovery,
+    hasValidLocalResetToken,
   };
 }

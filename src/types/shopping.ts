@@ -14,7 +14,6 @@ export interface ListMember {
   userId: string;
   role: ListMemberRole;
   fullName: string;
-  email: string;
   avatarUrl: string | null;
 }
 

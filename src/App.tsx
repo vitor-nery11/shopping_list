@@ -28,6 +28,7 @@ import { HomeView } from './views/HomeView';
 import { InviteView } from './views/InviteView';
 import { ListDetailView } from './views/ListDetailView';
 import { ListsView } from './views/ListsView';
+import { PasswordResetView } from './views/PasswordResetView';
 import { ReviewView } from './views/ReviewView';
 import { UploadView } from './views/UploadView';
 
@@ -54,7 +55,14 @@ function setPendingInviteToken(token: string | null): void {
 }
 
 function pathnameToView(pathname: string): ViewName {
-  if (pathname === '/login' || pathname === '/cadastro') return 'auth';
+  if (
+    pathname === '/login' ||
+    pathname === '/cadastro' ||
+    pathname === '/esqueci-senha' ||
+    pathname === '/redefinir-senha'
+  ) {
+    return 'auth';
+  }
   if (pathname.startsWith('/convite/')) return 'invite';
   if (pathname === '/enviar') return 'upload';
   if (pathname === '/revisar') return 'review';
@@ -93,6 +101,7 @@ interface ListDetailRouteProps {
   onUncheckAll: (listId: string) => void;
   onRemoveMember: (listId: string, memberUserId: string) => Promise<void>;
   onLeaveList: (listId: string) => Promise<void>;
+  onEnsureSynced: () => Promise<boolean>;
 }
 
 function ListDetailRoute({
@@ -109,6 +118,7 @@ function ListDetailRoute({
   onUncheckAll,
   onRemoveMember,
   onLeaveList,
+  onEnsureSynced,
 }: ListDetailRouteProps) {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
@@ -162,6 +172,7 @@ function ListDetailRoute({
       onUncheckAll={() => onUncheckAll(activeList.id)}
       onRemoveMember={(memberUserId) => onRemoveMember(activeList.id, memberUserId)}
       onLeaveList={() => onLeaveList(activeList.id)}
+      onEnsureSynced={onEnsureSynced}
     />
   );
 }
@@ -174,9 +185,14 @@ export function App() {
     user,
     loading: authLoading,
     isSupabaseConfigured,
+    passwordRecoveryMode,
     signIn,
     signUp,
     signOut,
+    requestPasswordReset,
+    updatePassword,
+    clearPasswordRecovery,
+    hasValidLocalResetToken,
   } = useAuth();
 
   const {
@@ -188,6 +204,7 @@ export function App() {
     syncError,
     localPendingCount,
     reloadFromCloud,
+    syncPendingQueue,
     migrateLocalToCloud,
     createEmptyList,
     createListsFromDraft,
@@ -322,6 +339,22 @@ export function App() {
     );
   }
 
+  if (passwordRecoveryMode || (user && location.pathname === '/redefinir-senha')) {
+    return (
+      <main>
+        <PasswordResetView
+          mode="reset"
+          isSupabaseConfigured={isSupabaseConfigured}
+          canResetWithSession={Boolean(user)}
+          hasValidLocalResetToken={hasValidLocalResetToken}
+          onRequestReset={requestPasswordReset}
+          onUpdatePassword={updatePassword}
+          onCancelRecovery={clearPasswordRecovery}
+        />
+      </main>
+    );
+  }
+
   if (!user) {
     return (
       <main>
@@ -347,6 +380,32 @@ export function App() {
                 onSuccess={handleAuthSuccess}
                 onSignIn={signIn}
                 onSignUp={signUp}
+              />
+            }
+          />
+          <Route
+            path="/esqueci-senha"
+            element={
+              <PasswordResetView
+                mode="request"
+                isSupabaseConfigured={isSupabaseConfigured}
+                canResetWithSession={false}
+                hasValidLocalResetToken={hasValidLocalResetToken}
+                onRequestReset={requestPasswordReset}
+                onUpdatePassword={updatePassword}
+              />
+            }
+          />
+          <Route
+            path="/redefinir-senha"
+            element={
+              <PasswordResetView
+                mode="reset"
+                isSupabaseConfigured={isSupabaseConfigured}
+                canResetWithSession={false}
+                hasValidLocalResetToken={hasValidLocalResetToken}
+                onRequestReset={requestPasswordReset}
+                onUpdatePassword={updatePassword}
               />
             }
           />
@@ -429,6 +488,7 @@ export function App() {
               onUncheckAll={uncheckAllItems}
               onRemoveMember={removeMemberFromList}
               onLeaveList={handleLeaveSharedList}
+              onEnsureSynced={syncPendingQueue}
             />
           }
         />

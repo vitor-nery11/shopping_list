@@ -128,7 +128,7 @@ test.describe('Lista de Compras — E2E em navegador real', () => {
 
     // Simula queda total de internet dentro do supermercado
     await context.setOffline(true);
-    await expect(page.getByText(/Offline/i)).toBeVisible();
+    await expect(page.getByText(/Offline · salvo localmente/i)).toBeVisible();
 
     // Adiciona e marca item sem internet
     await page.getByLabel('Novo item').fill('Café em pó');
@@ -169,5 +169,32 @@ test.describe('Lista de Compras — E2E em navegador real', () => {
 
     await page.getByRole('button', { name: 'Voltar para Minhas listas' }).click();
     await checkNoHorizontalOverflow();
+  });
+
+  test('fluxo de "Esqueci minha senha" e redefinição em navegador real', async ({
+    page,
+  }) => {
+    await signUpInBrowser(page, 'Paula Dias', 'paula@exemplo.com', 'antiga123');
+    await page.getByRole('button', { name: 'Sair' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+
+    await page.getByRole('link', { name: 'Esqueci minha senha' }).click();
+    await expect(page).toHaveURL(/\/esqueci-senha$/);
+    await page.getByLabel('E-mail').fill('paula@exemplo.com');
+    await page.getByRole('button', { name: 'Enviar link de recuperação' }).click();
+    await expect(page.getByText(/Se existir uma conta com este e-mail/i)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Definir nova senha agora' }).click();
+    await expect(page).toHaveURL(/\/redefinir-senha/);
+    await page.getByLabel('Nova senha', { exact: true }).fill('nova4567');
+    await page.getByLabel('Confirmar nova senha').fill('nova4567');
+    await page.getByRole('button', { name: 'Salvar nova senha' }).click();
+    await expect(page.getByText('Senha atualizada com sucesso!')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Voltar para o login' }).click();
+    await page.getByLabel('E-mail').fill('paula@exemplo.com');
+    await page.getByLabel('Senha', { exact: true }).fill('nova4567');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page.getByText('Ambiente de Paula')).toBeVisible();
   });
 });

@@ -444,7 +444,6 @@ export function useShoppingLists(user: UserProfile | null, cloudSyncEnabled = tr
           userId: user.id,
           role: 'owner',
           fullName: user.fullName,
-          email: user.email,
           avatarUrl: user.avatarUrl,
         },
       ],
@@ -484,7 +483,6 @@ export function useShoppingLists(user: UserProfile | null, cloudSyncEnabled = tr
                 userId: user.id,
                 role: 'owner',
                 fullName: user.fullName,
-                email: user.email,
                 avatarUrl: user.avatarUrl,
               },
             ]
@@ -530,7 +528,6 @@ export function useShoppingLists(user: UserProfile | null, cloudSyncEnabled = tr
               userId: user.id,
               role: 'owner' as const,
               fullName: user.fullName,
-              email: user.email,
               avatarUrl: user.avatarUrl,
             },
           ]

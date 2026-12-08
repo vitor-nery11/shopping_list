@@ -153,7 +153,21 @@ export function AuthView({
           </div>
 
           <div className="auth-field">
-            <label htmlFor="auth-password">Senha</label>
+            <div className="auth-field-head">
+              <label htmlFor="auth-password">Senha</label>
+              {!isSignUp && (
+                <Link
+                  to="/esqueci-senha"
+                  className="auth-forgot-link"
+                  onClick={() => {
+                    setErrorMessage(null);
+                    setInfoMessage(null);
+                  }}
+                >
+                  Esqueci minha senha
+                </Link>
+              )}
+            </div>
             <input
               id="auth-password"
               type="password"

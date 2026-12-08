@@ -161,3 +161,104 @@ export async function localSignIn(
 export function localSignOut(): void {
   setLocalSessionUserId(null);
 }
+
+const LOCAL_RESET_TOKENS_KEY = 'lista-compras-local-reset-tokens-v1';
+const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
+
+interface LocalResetTokenRecord {
+  token: string;
+  userId: string;
+  expiresAt: number;
+}
+
+function loadResetTokens(): LocalResetTokenRecord[] {
+  try {
+    const raw = sessionStorage.getItem(LOCAL_RESET_TOKENS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as LocalResetTokenRecord[];
+    const now = Date.now();
+    return Array.isArray(parsed)
+      ? parsed.filter((entry) => entry && entry.expiresAt > now)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveResetTokens(tokens: LocalResetTokenRecord[]): void {
+  try {
+    if (tokens.length === 0) {
+      sessionStorage.removeItem(LOCAL_RESET_TOKENS_KEY);
+    } else {
+      sessionStorage.setItem(LOCAL_RESET_TOKENS_KEY, JSON.stringify(tokens));
+    }
+  } catch {
+    // Ignora falhas de sessionStorage
+  }
+}
+
+export function localRequestPasswordReset(rawEmail: string): {
+  error: string | null;
+  localResetPath?: string;
+} {
+  const email = normalizeEmail(rawEmail);
+  if (!email || !email.includes('@')) {
+    return { error: 'Informe um endereço de e-mail válido.' };
+  }
+
+  const found = loadLocalUsers().find((u) => u.email === email);
+  if (!found) {
+    // Resposta neutra para não expor se o e-mail existe ou não
+    return { error: null };
+  }
+
+  const token = uid();
+  const nextTokens = [
+    ...loadResetTokens().filter((t) => t.userId !== found.id),
+    { token, userId: found.id, expiresAt: Date.now() + RESET_TOKEN_TTL_MS },
+  ];
+  saveResetTokens(nextTokens);
+
+  return {
+    error: null,
+    localResetPath: `/redefinir-senha?token=${encodeURIComponent(token)}`,
+  };
+}
+
+export function localHasValidResetToken(token: string): boolean {
+  const clean = token.trim();
+  if (!clean) return false;
+  return loadResetTokens().some((entry) => entry.token === clean);
+}
+
+export async function localResetPasswordWithToken(
+  token: string,
+  newPassword: string
+): Promise<{ error: string | null }> {
+  const clean = token.trim();
+  if (newPassword.length < 6) {
+    return { error: 'A senha precisa ter pelo menos 6 caracteres.' };
+  }
+
+  const tokens = loadResetTokens();
+  const record = tokens.find((entry) => entry.token === clean);
+  if (!record) {
+    return { error: 'Link de redefinição inválido ou expirado. Solicite um novo link.' };
+  }
+
+  const users = loadLocalUsers();
+  const idx = users.findIndex((u) => u.id === record.userId);
+  if (idx < 0) {
+    saveResetTokens(tokens.filter((entry) => entry.token !== clean));
+    return { error: 'Link de redefinição inválido ou expirado. Solicite um novo link.' };
+  }
+
+  const targetUser = users[idx];
+  const nextHash = await hashPassword(newPassword, targetUser.id);
+  const updatedUsers = users.slice();
+  updatedUsers[idx] = { ...targetUser, passwordHash: nextHash };
+  saveLocalUsers(updatedUsers);
+  saveResetTokens(tokens.filter((entry) => entry.token !== clean));
+
+  return { error: null };
+}

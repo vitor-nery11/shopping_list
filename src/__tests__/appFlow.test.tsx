@@ -170,10 +170,14 @@ describe('Full shopping list user flow (E2E integration)', () => {
       screen.getByRole('button', { name: 'Entrar na lista compartilhada' })
     );
 
-    // 4. Vitor adiciona um item na lista compartilhada
-    expect(
-      await screen.findByRole('button', { name: 'Compartilhada (2)' })
-    ).toBeInTheDocument();
+    // 4. Vitor adiciona um item na lista compartilhada e verifica que o e-mail da dona não é exposto
+    const sharedButton = await screen.findByRole('button', { name: 'Compartilhada (2)' });
+    expect(sharedButton).toBeInTheDocument();
+    await user.click(sharedButton);
+    expect(screen.getByText('Lara Cristina')).toBeInTheDocument();
+    expect(screen.queryByText('lara-share@exemplo.com')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Fechar' }));
+
     await user.type(screen.getByLabelText('Novo item'), 'Café especial{enter}');
     expect(screen.getByText('Café especial')).toBeInTheDocument();
 
@@ -189,5 +193,69 @@ describe('Full shopping list user flow (E2E integration)', () => {
     await user.click(screen.getByText('Mercado da Casa'));
     expect(await screen.findByText('Café especial')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Compartilhada (2)' })).toBeInTheDocument();
+  });
+
+  it('recovers and resets password via "Esqueci minha senha" flow', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    // 1. Cria conta e sai
+    await registerUser(user, 'Carlos Melo', 'carlos@exemplo.com', 'senha123');
+    expect(await screen.findByText('Ambiente de Carlos')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+
+    // 2. Acessa "Esqueci minha senha" e solicita recuperação
+    await user.click(screen.getByRole('link', { name: 'Esqueci minha senha' }));
+    expect(
+      screen.getByRole('heading', { name: 'Esqueci minha senha' })
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('E-mail'), 'carlos@exemplo.com');
+    await user.click(screen.getByRole('button', { name: 'Enviar link de recuperação' }));
+    expect(
+      await screen.findByText(/Se existir uma conta com este e-mail/i)
+    ).toBeInTheDocument();
+
+    // 3. Abre a tela de redefinição e salva a nova senha
+    await user.click(screen.getByRole('button', { name: 'Definir nova senha agora' }));
+    expect(screen.getByRole('heading', { name: 'Redefinir senha' })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Nova senha'), 'novasenha99');
+    await user.type(screen.getByLabelText('Confirmar nova senha'), 'novasenha99');
+    await user.click(screen.getByRole('button', { name: 'Salvar nova senha' }));
+    expect(await screen.findByText('Senha atualizada com sucesso!')).toBeInTheDocument();
+
+    // 4. Volta ao login: senha antiga falha e nova senha autentica
+    await user.click(screen.getByRole('button', { name: 'Voltar para o login' }));
+    await user.type(screen.getByLabelText('E-mail'), 'carlos@exemplo.com');
+    await user.type(screen.getByLabelText('Senha'), 'senha123');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+    expect(await screen.findByText('E-mail ou senha incorretos.')).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText('Senha'));
+    await user.type(screen.getByLabelText('Senha'), 'novasenha99');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+    expect(await screen.findByText('Ambiente de Carlos')).toBeInTheDocument();
+  });
+
+  it('shows friendly message for invalid or expired password reset link', async () => {
+    render(
+      <MemoryRouter initialEntries={['/redefinir-senha?token=expirado']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { name: 'Redefinir senha' })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Link de recuperação inválido ou expirado/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Solicitar novo link' })
+    ).toBeInTheDocument();
   });
 });

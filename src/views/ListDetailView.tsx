@@ -20,6 +20,7 @@ interface ListDetailViewProps {
   onUncheckAll: () => void;
   onRemoveMember: (memberUserId: string) => Promise<void>;
   onLeaveList: () => Promise<void>;
+  onEnsureSynced?: () => Promise<boolean>;
 }
 
 export function ListDetailView({
@@ -36,6 +37,7 @@ export function ListDetailView({
   onUncheckAll,
   onRemoveMember,
   onLeaveList,
+  onEnsureSynced,
 }: ListDetailViewProps) {
   const [newItemName, setNewItemName] = useState('');
   const [openItemId, setOpenItemId] = useState<string | null>(null);
@@ -158,6 +160,7 @@ export function ListDetailView({
         <ShareListPanel
           list={list}
           currentUser={currentUser}
+          onEnsureSynced={onEnsureSynced}
           onRemoveMember={onRemoveMember}
           onLeaveList={onLeaveList}
           onClose={() => setShareOpen(false)}

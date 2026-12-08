@@ -78,7 +78,6 @@ function ensureOwnerMember(list: ShoppingList, owner: UserProfile): ShoppingList
       userId: owner.id,
       role: 'owner',
       fullName: owner.fullName,
-      email: owner.email,
       avatarUrl: owner.avatarUrl,
     });
   }
@@ -294,7 +293,6 @@ export function acceptLocalInvite(token: string, user: UserProfile): string {
       userId: user.id,
       role: 'editor',
       fullName: user.fullName,
-      email: user.email,
       avatarUrl: user.avatarUrl,
     });
     store.lists[list.id] = {

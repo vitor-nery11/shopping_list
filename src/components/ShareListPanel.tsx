@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   buildInviteUrl,
+  formatShareError,
   getOrCreateListInvite,
   rotateListInvite,
 } from '../services/shareRepository';
@@ -9,13 +10,14 @@ import type { ListInvite, ShoppingList, UserProfile } from '../types/shopping';
 interface ShareListPanelProps {
   list: ShoppingList;
   currentUser: UserProfile;
+  onEnsureSynced?: () => Promise<boolean>;
   onRemoveMember: (memberUserId: string) => Promise<void>;
   onLeaveList: () => Promise<void>;
   onClose: () => void;
 }
 
-function getInitials(name: string, email: string): string {
-  const source = (name || email || '?').trim();
+function getInitials(name: string): string {
+  const source = (name || '?').trim();
   const parts = source.split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
     return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
@@ -26,6 +28,7 @@ function getInitials(name: string, email: string): string {
 export function ShareListPanel({
   list,
   currentUser,
+  onEnsureSynced,
   onRemoveMember,
   onLeaveList,
   onClose,
@@ -41,28 +44,30 @@ export function ShareListPanel({
   useEffect(() => {
     let active = true;
 
-    void getOrCreateListInvite(list.id, currentUser.id)
-      .then((result) => {
+    const loadInvite = async () => {
+      try {
+        // Garante que a lista recém-criada já foi persistida na nuvem antes de gerar o convite
+        if (onEnsureSynced) {
+          await onEnsureSynced();
+        }
+        const result = await getOrCreateListInvite(list.id, currentUser.id);
         if (!active) return;
         setInvite(result);
         setError(null);
-      })
-      .catch((err: unknown) => {
+      } catch (err: unknown) {
         if (!active) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Não foi possível carregar o link de convite.'
-        );
-      })
-      .finally(() => {
+        setError(formatShareError(err, 'Não foi possível carregar o link de convite.'));
+      } finally {
         if (active) setLoadingInvite(false);
-      });
+      }
+    };
+
+    void loadInvite();
 
     return () => {
       active = false;
     };
-  }, [list.id, currentUser.id]);
+  }, [list.id, currentUser.id, onEnsureSynced]);
 
   const inviteUrl = invite ? buildInviteUrl(invite.token) : '';
 
@@ -161,7 +166,6 @@ export function ShareListPanel({
             userId: currentUser.id,
             role: 'owner' as const,
             fullName: currentUser.fullName,
-            email: currentUser.email,
             avatarUrl: currentUser.avatarUrl,
           },
         ];
@@ -328,16 +332,13 @@ export function ShareListPanel({
                 <li key={member.userId} className="share-member-row">
                   <div className="share-member-info">
                     <span className="auth-avatar share-member-avatar" aria-hidden="true">
-                      {getInitials(member.fullName, member.email)}
+                      {getInitials(member.fullName)}
                     </span>
                     <div className="share-member-meta">
                       <span className="share-member-name">
                         {member.fullName}
                         {isSelf ? ' (você)' : ''}
                       </span>
-                      {member.email && (
-                        <span className="share-member-email">{member.email}</span>
-                      )}
                     </div>
                   </div>
                   <div className="share-member-right">

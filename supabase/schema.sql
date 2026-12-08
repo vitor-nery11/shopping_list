@@ -293,6 +293,27 @@ as $$
   );
 $$;
 
+create or replace function public.get_shared_member_profiles(target_user_ids uuid[])
+returns table (
+  id uuid,
+  full_name text,
+  avatar_url text
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    p.id,
+    coalesce(nullif(trim(p.full_name), ''), 'Participante') as full_name,
+    p.avatar_url
+  from public.profiles p
+  where auth.uid() is not null
+    and p.id = any(target_user_ids)
+    and (p.id = auth.uid() or public.shares_list_with(p.id));
+$$;
+
 create or replace function public.get_invite_preview(invite_token text)
 returns table (
   list_id uuid,
@@ -307,7 +328,7 @@ as $$
   select
     l.id as list_id,
     l.nome as list_name,
-    coalesce(nullif(trim(p.full_name), ''), split_part(coalesce(p.email, ''), '@', 1), 'Usuário') as owner_name
+    coalesce(nullif(trim(p.full_name), ''), 'Usuário') as owner_name
   from public.list_invites i
   join public.shopping_lists l on l.id = i.list_id
   left join public.profiles p on p.id = l.user_id
@@ -350,8 +371,8 @@ begin
 end;
 $$;
 
-revoke execute on function public.accept_list_invite(text), public.get_invite_preview(text) from anon;
-grant execute on function public.accept_list_invite(text), public.get_invite_preview(text) to authenticated;
+revoke execute on function public.accept_list_invite(text), public.get_invite_preview(text), public.get_shared_member_profiles(uuid[]) from anon;
+grant execute on function public.accept_list_invite(text), public.get_invite_preview(text), public.get_shared_member_profiles(uuid[]) to authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 9. Row Level Security (RLS) - isolamento + compartilhamento controlado
@@ -362,16 +383,18 @@ alter table public.shopping_items enable row level security;
 alter table public.list_members enable row level security;
 alter table public.list_invites enable row level security;
 
--- Bloqueia explicitamente acesso anônimo às tabelas da aplicação
+-- Bloqueia explicitamente acesso anônimo às tabelas da aplicação e garante privilégios ao autenticado
 revoke all on public.profiles, public.shopping_lists, public.shopping_items, public.list_members, public.list_invites from anon;
+grant select, insert, update, delete on public.profiles, public.shopping_lists, public.shopping_items, public.list_members, public.list_invites to authenticated;
 
--- Políticas para profiles (próprio perfil + nomes de participantes de listas em comum)
+-- Políticas para profiles (apenas o próprio usuário acessa sua linha, protegendo o e-mail;
+-- nomes/avatares de participantes compartilhados vêm exclusivamente da RPC get_shared_member_profiles)
 drop policy if exists "profiles_select_own" on public.profiles;
 drop policy if exists "profiles_select_own_or_shared" on public.profiles;
-create policy "profiles_select_own_or_shared"
+create policy "profiles_select_own"
   on public.profiles for select
   to authenticated
-  using (auth.uid() = id or public.shares_list_with(id));
+  using (auth.uid() = id);
 
 drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own"

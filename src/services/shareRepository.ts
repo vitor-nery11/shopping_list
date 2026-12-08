@@ -23,6 +23,48 @@ interface InvitePreviewRowDB {
   owner_name: string;
 }
 
+interface SupabaseLikeError {
+  code?: string;
+  message?: string;
+  details?: string;
+  status?: number;
+}
+
+export function formatShareError(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+
+  if (err && typeof err === 'object') {
+    const e = err as SupabaseLikeError;
+    const code = String(e.code || '');
+    const msg = String(e.message || '').toLowerCase();
+
+    if (
+      code === '42501' ||
+      e.status === 403 ||
+      msg.includes('row-level security') ||
+      msg.includes('permission denied')
+    ) {
+      return 'Sem permissão no Supabase (erro 403/RLS). Execute o arquivo supabase/schema.sql atualizado no SQL Editor do Supabase e aguarde a lista sincronizar.';
+    }
+
+    if (code === '23503') {
+      return 'Esta lista ainda não terminou de sincronizar com a nuvem. Aguarde um instante e tente novamente.';
+    }
+
+    if (code === '42P01' || msg.includes('does not exist')) {
+      return 'Tabela de convites ausente no Supabase. Execute o arquivo supabase/schema.sql no SQL Editor.';
+    }
+
+    if (e.message) {
+      return e.message;
+    }
+  }
+
+  return fallback;
+}
+
 export function buildInviteUrl(token: string): string {
   if (typeof window === 'undefined') return `/convite/${token}`;
   return `${window.location.origin}/convite/${token}`;
@@ -44,7 +86,11 @@ export async function getOrCreateListInvite(
     .order('created_at', { ascending: false })
     .limit(1);
 
-  if (selectError) throw selectError;
+  if (selectError) {
+    throw new Error(
+      formatShareError(selectError, 'Não foi possível carregar o link de convite.')
+    );
+  }
 
   const existing = ((existingRows || []) as InviteRowDB[])[0];
   if (existing && (!existing.expires_at || new Date(existing.expires_at) > new Date())) {
@@ -66,7 +112,9 @@ export async function getOrCreateListInvite(
     .single();
 
   if (insertError || !created) {
-    throw insertError || new Error('Não foi possível criar o link de convite.');
+    throw new Error(
+      formatShareError(insertError, 'Não foi possível criar o link de convite.')
+    );
   }
 
   const row = created as InviteRowDB;
@@ -92,7 +140,11 @@ export async function rotateListInvite(
     .eq('list_id', listId)
     .is('revoked_at', null);
 
-  if (revokeError) throw revokeError;
+  if (revokeError) {
+    throw new Error(
+      formatShareError(revokeError, 'Não foi possível revogar o link anterior.')
+    );
+  }
 
   const { data: created, error: insertError } = await supabase
     .from('list_invites')
@@ -104,7 +156,9 @@ export async function rotateListInvite(
     .single();
 
   if (insertError || !created) {
-    throw insertError || new Error('Não foi possível gerar um novo link.');
+    throw new Error(
+      formatShareError(insertError, 'Não foi possível gerar um novo link.')
+    );
   }
 
   const row = created as InviteRowDB;
@@ -180,5 +234,9 @@ export async function removeListMember(
     .eq('list_id', listId)
     .eq('user_id', targetUserId);
 
-  if (error) throw error;
+  if (error) {
+    throw new Error(
+      formatShareError(error, 'Não foi possível remover este participante.')
+    );
+  }
 }

@@ -1120,6 +1120,37 @@ input[data-f='valor']:placeholder-shown::placeholder {
   text-underline-offset: 3px;
 }
 
+.auth-field-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.auth-forgot-link {
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.auth-forgot-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-reset-local {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
 .auth-migrate {
   display: flex;
   justify-content: space-between;
@@ -1272,6 +1303,12 @@ input[data-f='valor']:placeholder-shown::placeholder {
   gap: 12px;
 }
 
+.share-panel-head .btn.ghost {
+  margin-top: -6px;
+  padding: 2px 6px;
+  font-size: 0.84rem;
+}
+
 .share-panel-title {
   display: block;
   font-size: 0.94rem;
@@ -1419,14 +1456,6 @@ input[data-f='valor']:placeholder-shown::placeholder {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.share-member-email {
-  font-size: 0.76rem;
-  color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1767,8 +1796,9 @@ input[data-f='valor']:placeholder-shown::placeholder {
   }
   .share-panel-head .btn.ghost {
     position: absolute;
-    top: -4px;
-    right: -6px;
+    margin-top: 0;
+    top: -24px;
+    right: -4px;
     padding: 4px 8px;
     font-size: 0.82rem;
   }
