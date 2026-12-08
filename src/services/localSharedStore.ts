@@ -188,8 +188,12 @@ export function saveLocalListsForUser(
 export function getOrCreateLocalInvite(listId: string, userId: string): ListInvite {
   const store = loadStore();
   const list = store.lists[listId];
-  if (!list || list.ownerId !== userId) {
-    throw new Error('Apenas o dono da lista pode gerar links de convite.');
+  const canAccess =
+    list &&
+    (list.ownerId === userId ||
+      (Array.isArray(list.members) && list.members.some((m) => m.userId === userId)));
+  if (!canAccess) {
+    throw new Error('Sem permissão para compartilhar esta lista.');
   }
 
   const existing = Object.values(store.invites).find(

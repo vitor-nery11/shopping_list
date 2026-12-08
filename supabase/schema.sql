@@ -474,18 +474,20 @@ create policy "members_delete_self_or_owner"
     and (auth.uid() = user_id or public.is_list_owner(list_id))
   );
 
--- Políticas para list_invites (somente o dono gerencia links de convite)
+-- Políticas para list_invites (participantes podem ver/compartilhar o link; só o dono revoga)
 drop policy if exists "invites_select_owner" on public.list_invites;
-create policy "invites_select_owner"
+drop policy if exists "invites_select_accessible" on public.list_invites;
+create policy "invites_select_accessible"
   on public.list_invites for select
   to authenticated
-  using (public.is_list_owner(list_id));
+  using (public.can_access_list(list_id));
 
 drop policy if exists "invites_insert_owner" on public.list_invites;
-create policy "invites_insert_owner"
+drop policy if exists "invites_insert_accessible" on public.list_invites;
+create policy "invites_insert_accessible"
   on public.list_invites for insert
   to authenticated
-  with check (public.is_list_owner(list_id) and auth.uid() = created_by);
+  with check (public.can_access_list(list_id) and auth.uid() = created_by);
 
 drop policy if exists "invites_update_owner" on public.list_invites;
 create policy "invites_update_owner"

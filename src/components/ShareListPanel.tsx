@@ -32,15 +32,13 @@ export function ShareListPanel({
 }: ShareListPanelProps) {
   const isOwner = !list.ownerId || list.ownerId === currentUser.id;
   const [invite, setInvite] = useState<ListInvite | null>(null);
-  const [loadingInvite, setLoadingInvite] = useState<boolean>(isOwner);
+  const [loadingInvite, setLoadingInvite] = useState<boolean>(true);
   const [rotating, setRotating] = useState(false);
   const [copied, setCopied] = useState(false);
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOwner) return;
-
     let active = true;
 
     void getOrCreateListInvite(list.id, currentUser.id)
@@ -64,9 +62,11 @@ export function ShareListPanel({
     return () => {
       active = false;
     };
-  }, [isOwner, list.id, currentUser.id]);
+  }, [list.id, currentUser.id]);
 
   const inviteUrl = invite ? buildInviteUrl(invite.token) : '';
+
+  const shareMessage = `Participe da minha lista de compras "${list.nome}" em tempo real: ${inviteUrl}`;
 
   const handleCopy = async () => {
     if (!inviteUrl) return;
@@ -79,6 +79,29 @@ export function ShareListPanel({
     } catch {
       setError('Não foi possível copiar automaticamente. Selecione e copie o link.');
     }
+  };
+
+  const handleNativeShare = async () => {
+    if (!inviteUrl) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `Lista: ${list.nome}`,
+          text: `Participe da minha lista de compras "${list.nome}" em tempo real:`,
+          url: inviteUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+      }
+    }
+    await handleCopy();
+  };
+
+  const handleWhatsAppShare = () => {
+    if (!inviteUrl) return;
+    const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
+    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleRotate = async () => {
@@ -122,6 +145,14 @@ export function ShareListPanel({
     }
   };
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   const members =
     list.members && list.members.length > 0
       ? list.members
@@ -136,119 +167,219 @@ export function ShareListPanel({
         ];
 
   return (
-    <div className="share-panel" role="region" aria-label="Compartilhamento da lista">
-      <div className="share-panel-head">
-        <div>
-          <b className="share-panel-title">Compartilhar lista em tempo real</b>
-          <p className="share-panel-sub">
-            {isOwner
-              ? 'Quem abrir este link poderá ver e editar os itens desta lista ao vivo.'
-              : 'Você participa desta lista compartilhada como editor.'}
-          </p>
+    <div
+      className="share-sheet-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="share-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Compartilhamento da lista"
+      >
+        <div className="share-sheet-handle" aria-hidden="true" />
+        <div className="share-panel-head">
+          <div>
+            <b className="share-panel-title">Compartilhar lista em tempo real</b>
+            <p className="share-panel-sub">
+              Quem abrir este link poderá ver e editar os itens desta lista ao vivo.
+            </p>
+          </div>
+          <button type="button" className="btn ghost" onClick={onClose}>
+            Fechar
+          </button>
         </div>
-        <button type="button" className="btn ghost" onClick={onClose}>
-          Fechar
-        </button>
-      </div>
 
-      {isOwner && (
         <div className="share-link-box">
           {loadingInvite ? (
             <span className="page-hint">Gerando link de convite…</span>
           ) : (
             <>
-              <div className="share-link-row">
-                <input
-                  type="text"
-                  readOnly
-                  aria-label="Link de convite da lista"
-                  value={inviteUrl}
-                  onFocus={(e) => e.currentTarget.select()}
-                />
+              <div
+                className="share-quick-actions"
+                role="group"
+                aria-label="Adicionar participantes"
+              >
                 <button
                   type="button"
-                  className="btn"
+                  className="share-quick-btn"
                   disabled={!inviteUrl}
                   onClick={() => void handleCopy()}
                 >
-                  {copied ? 'Link copiado!' : 'Copiar link'}
+                  <span className="share-quick-icon" aria-hidden="true">
+                    <svg
+                      width="19"
+                      height="19"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                    </svg>
+                  </span>
+                  <span>{copied ? 'Copiado!' : 'Copiar link'}</span>
                 </button>
-              </div>
-              <div className="share-link-actions">
+
                 <button
                   type="button"
-                  className="btn ghost"
-                  disabled={rotating}
-                  onClick={() => void handleRotate()}
+                  className="share-quick-btn"
+                  disabled={!inviteUrl}
+                  onClick={handleWhatsAppShare}
                 >
-                  {rotating ? 'Gerando novo link…' : 'Gerar novo link (revogar anterior)'}
+                  <span className="share-quick-icon" aria-hidden="true">
+                    <svg
+                      width="19"
+                      height="19"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                    </svg>
+                  </span>
+                  <span>WhatsApp</span>
                 </button>
+
+                <button
+                  type="button"
+                  className="share-quick-btn"
+                  disabled={!inviteUrl}
+                  onClick={() => void handleNativeShare()}
+                >
+                  <span className="share-quick-icon" aria-hidden="true">
+                    <svg
+                      width="19"
+                      height="19"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <line x1="19" y1="8" x2="19" y2="14" />
+                      <line x1="22" y1="11" x2="16" y2="11" />
+                    </svg>
+                  </span>
+                  <span>Adicionar</span>
+                </button>
+
+                {isOwner && (
+                  <button
+                    type="button"
+                    className="share-quick-btn"
+                    disabled={rotating}
+                    onClick={() => void handleRotate()}
+                  >
+                    <span className="share-quick-icon" aria-hidden="true">
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                        <path d="M3 3v5h5" />
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                        <path d="M16 16h5v5" />
+                      </svg>
+                    </span>
+                    <span>{rotating ? 'Gerando…' : 'Novo link'}</span>
+                  </button>
+                )}
               </div>
+
+              {inviteUrl && (
+                <div className="share-link-row">
+                  <input
+                    type="text"
+                    readOnly
+                    aria-label="Link de convite da lista"
+                    value={inviteUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
+                </div>
+              )}
             </>
           )}
         </div>
-      )}
 
-      <div className="share-members">
-        <span className="share-members-label">Participantes ({members.length})</span>
-        <ul className="share-members-list">
-          {members.map((member) => {
-            const isSelf = member.userId === currentUser.id;
-            return (
-              <li key={member.userId} className="share-member-row">
-                <div className="share-member-info">
-                  <span className="auth-avatar share-member-avatar" aria-hidden="true">
-                    {getInitials(member.fullName, member.email)}
-                  </span>
-                  <div className="share-member-meta">
-                    <span className="share-member-name">
-                      {member.fullName}
-                      {isSelf ? ' (você)' : ''}
+        <div className="share-members">
+          <span className="share-members-label">Participantes ({members.length})</span>
+          <ul className="share-members-list">
+            {members.map((member) => {
+              const isSelf = member.userId === currentUser.id;
+              return (
+                <li key={member.userId} className="share-member-row">
+                  <div className="share-member-info">
+                    <span className="auth-avatar share-member-avatar" aria-hidden="true">
+                      {getInitials(member.fullName, member.email)}
                     </span>
-                    {member.email && (
-                      <span className="share-member-email">{member.email}</span>
+                    <div className="share-member-meta">
+                      <span className="share-member-name">
+                        {member.fullName}
+                        {isSelf ? ' (você)' : ''}
+                      </span>
+                      {member.email && (
+                        <span className="share-member-email">{member.email}</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="share-member-right">
+                    <span className="notion-pill">
+                      {member.role === 'owner' ? 'Dono' : 'Editor'}
+                    </span>
+                    {isOwner && member.role !== 'owner' && (
+                      <button
+                        type="button"
+                        className="xd"
+                        disabled={busyMemberId === member.userId}
+                        onClick={() => void handleRemove(member.userId)}
+                      >
+                        {busyMemberId === member.userId ? 'Removendo…' : 'Remover'}
+                      </button>
                     )}
                   </div>
-                </div>
-                <div className="share-member-right">
-                  <span className="notion-pill">
-                    {member.role === 'owner' ? 'Dono' : 'Editor'}
-                  </span>
-                  {isOwner && member.role !== 'owner' && (
-                    <button
-                      type="button"
-                      className="xd"
-                      disabled={busyMemberId === member.userId}
-                      onClick={() => void handleRemove(member.userId)}
-                    >
-                      {busyMemberId === member.userId ? 'Removendo…' : 'Remover'}
-                    </button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        {!isOwner && (
+          <div className="share-leave-row">
+            <button
+              type="button"
+              className="btn line"
+              disabled={busyMemberId === currentUser.id}
+              onClick={() => void handleLeave()}
+            >
+              {busyMemberId === currentUser.id ? 'Saindo…' : 'Sair desta lista'}
+            </button>
+          </div>
+        )}
+
+        {error && (
+          <div className="msg auth-feedback-err" role="alert">
+            {error}
+          </div>
+        )}
       </div>
-
-      {!isOwner && (
-        <div className="share-leave-row">
-          <button
-            type="button"
-            className="btn line"
-            disabled={busyMemberId === currentUser.id}
-            onClick={() => void handleLeave()}
-          >
-            {busyMemberId === currentUser.id ? 'Saindo…' : 'Sair desta lista'}
-          </button>
-        </div>
-      )}
-
-      {error && (
-        <div className="msg auth-feedback-err" role="alert">
-          {error}
-        </div>
-      )}
     </div>
   );
 }

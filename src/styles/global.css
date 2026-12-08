@@ -1200,9 +1200,20 @@ input[data-f='valor']:placeholder-shown::placeholder {
 }
 
 .share-trigger {
-  font-size: 0.82rem;
-  padding: 6px 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 0.84rem;
   flex: none;
+}
+
+.share-trigger-count {
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .live-pill {
@@ -1217,6 +1228,14 @@ input[data-f='valor']:placeholder-shown::placeholder {
   font-weight: 500;
 }
 
+.share-sheet-backdrop {
+  display: contents;
+}
+
+.share-sheet-handle {
+  display: none;
+}
+
 .share-panel {
   margin: 14px 0 6px;
   padding: 16px;
@@ -1226,6 +1245,24 @@ input[data-f='valor']:placeholder-shown::placeholder {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+@keyframes share-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes share-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 
 .share-panel-head {
@@ -1250,7 +1287,61 @@ input[data-f='valor']:placeholder-shown::placeholder {
 .share-link-box {
   display: flex;
   flex-direction: column;
+  gap: 12px;
+}
+
+.share-quick-actions {
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
   gap: 8px;
+}
+
+.share-quick-btn {
+  flex: 1;
+  max-width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.share-quick-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.share-quick-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+
+.share-quick-btn:hover:not(:disabled) .share-quick-icon {
+  background: var(--surface-subtle);
+  transform: translateY(-1px);
+}
+
+.share-editor-note {
+  margin: 0;
+  text-align: center;
 }
 
 .share-link-row {
@@ -1262,18 +1353,9 @@ input[data-f='valor']:placeholder-shown::placeholder {
 .share-link-row input {
   flex: 1;
   min-width: 0;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
+  color: var(--muted);
   background: var(--surface);
-}
-
-.share-link-actions {
-  display: flex;
-  justify-content: flex-start;
-}
-
-.share-link-actions .btn.ghost {
-  padding: 4px 0;
-  font-size: 0.8rem;
 }
 
 .share-members {
@@ -1638,6 +1720,67 @@ input[data-f='valor']:placeholder-shown::placeholder {
     border-radius: 0;
     background: transparent;
     box-shadow: none;
+  }
+  .share-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    animation: share-backdrop-in 0.2s ease;
+  }
+  .share-sheet-handle {
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line-strong);
+    margin: 0 auto 4px;
+    flex: none;
+  }
+  .share-panel {
+    width: 100%;
+    max-width: 100%;
+    max-height: 85vh;
+    max-height: 85dvh;
+    overflow-y: auto;
+    margin: 0;
+    padding: 12px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 20px 20px 0 0;
+    background: var(--surface);
+    box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.28);
+    animation: share-sheet-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .share-panel-head {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    position: relative;
+    gap: 6px;
+  }
+  .share-panel-title {
+    font-size: 1.08rem;
+  }
+  .share-panel-head .btn.ghost {
+    position: absolute;
+    top: -4px;
+    right: -6px;
+    padding: 4px 8px;
+    font-size: 0.82rem;
+  }
+  .share-member-row {
+    background: var(--surface-subtle);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-sheet-backdrop,
+  .share-panel {
+    animation: none;
   }
 }
 
